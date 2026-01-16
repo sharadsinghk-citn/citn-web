@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+/* =========================
+   TOKEN HELPER (COOKIE ONLY)
+========================= */
+async function getAuthHeader() {
+  const token = (await cookies()).get("token")?.value;
+  if (!token) return {};
+
+  return {
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+/* =========================
+   ALL METHODS
+========================= */
+async function handler(
+  request: NextRequest,
+  context: { params: Promise<{ path?: string[] }> },
+  method: string
+) {
+  try {
+    const { path = [] } = await context.params;
+
+    const query = request.nextUrl.searchParams.toString();
+    const url = `${API_BASE_URL}/api/admin/${path.join("/")}${
+      query ? `?${query}` : ""
+    }`;
+
+    const options: RequestInit = {
+      method,
+      headers: {
+        ...(await getAuthHeader()),
+      },
+      cache: "no-store",
+    };
+
+    if (method !== "GET" && method !== "DELETE") {
+      options.headers = {
+        ...options.headers,
+        "Content-Type": "application/json",
+      };
+      options.body = JSON.stringify(await request.json());
+    }
+
+    const response = await fetch(url, options);
+
+    const contentType = response.headers.get("content-type");
+    const data = contentType?.includes("application/json")
+      ? await response.json()
+      : await response.text();
+
+    return NextResponse.json(data, { status: response.status });
+  } catch (err) {
+    console.error("Admin proxy error:", err);
+    return NextResponse.json(
+      { message: "Admin proxy error" },
+      { status: 500 }
+    );
+  }
+}
+
+/* =========================
+   METHODS
+========================= */
+export const GET = (req: NextRequest, ctx: any) =>
+  handler(req, ctx, "GET");
+
+export const POST = (req: NextRequest, ctx: any) =>
+  handler(req, ctx, "POST");
+
+export const PUT = (req: NextRequest, ctx: any) =>
+  handler(req, ctx, "PUT");
+
+export const DELETE = (req: NextRequest, ctx: any) =>
+  handler(req, ctx, "DELETE");

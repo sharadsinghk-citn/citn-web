@@ -1,0 +1,222 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  BookOpen,
+  Users,
+  UserCog,
+  CreditCard,
+  FileText,
+  Settings,
+  FileSpreadsheet,
+  Banknote,
+  X,
+  ChevronDown,
+  ChevronUp,
+  GraduationCap,
+  Lock,
+  User,
+} from "lucide-react";
+import { style } from "framer-motion/client";
+
+const menuItems = [
+  {
+    title: "Dashboard",
+    href: "/admin/dashboard",
+    icon: <LayoutDashboard size={20} />,
+  },
+  {
+    title: "Courses",
+    href: "/admin/courses",
+    icon: <BookOpen size={20} />,
+    subItems: [
+      { title: "All Courses", href: "/admin/courses" },
+      { title: "Add Course", href: "/admin/courses/add" },
+      { title: "Course Audit", href: "/admin/courses/audit" },
+    ],
+  },
+  {
+    title: "Students",
+    href: "/admin/students",
+    icon: <Users size={20} />,
+    subItems: [
+      { title: "All Students", href: "/admin/students" },
+      { title: "Add Student", href: "/admin/students/add" },
+      { title: "Assign Course", href: "/admin/students/assign-course" },
+    ],
+  },
+  {
+    title: "Teachers",
+    href: "/admin/teachers",
+    icon: <UserCog size={20} />,
+    subItems: [
+      { title: "All Teachers", href: "/admin/teachers" },
+      { title: "Add Teacher", href: "/admin/teachers/add" },
+      { title: "Assign Course", href: "/admin/teachers/assign-course" },
+    ],
+  },
+  {
+    title: "Enrollments",
+    href: "/admin/enrollments",
+    icon: <FileText size={20} />,
+  },
+  {
+    title: "Fees",
+    href: "/admin/fees",
+    icon: <CreditCard size={20} />,
+    subItems: [
+      { title: "Fee Management", href: "/admin/fees" },
+      { title: "Collect Fees", href: "/admin/fees/collect" },
+    ],
+  },
+  {
+    title: "Master Tables",
+    href: "/admin/master",
+    icon: <FileSpreadsheet size={20} />,
+    subItems: [
+      { title: "Master Tables", href: "/admin/master" },
+      { title: "Tables", href: "/admin/tables" },
+    ],
+  },
+  {
+    title: "Settings",
+    href: "/admin/settings",
+    icon: <Settings size={20} />,
+    subItems: [
+      { title: "Update Password", href: "/admin/settings/change-password", icon: <Lock size={16} /> },
+      { title: "Users Setting", href: "/admin/settings/users", icon: <User size={16} /> },
+    ],
+  },
+];
+
+interface MobileDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [expandedItems, setExpandedItems] = useState<string[]>([]);
+
+  const toggleItem = (title: string) => {
+    setExpandedItems((prev) =>
+      prev.includes(title)
+        ? prev.filter((item) => item !== title)
+        : [...prev, title]
+    );
+  };
+
+  const isActive = (href: string) =>
+    pathname === href || pathname?.startsWith(href);
+
+  const handleNavigation = (href: string) => {
+    router.push(href);
+    onClose();
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      {/* Overlay */}
+      <div
+        className="lg:hidden fixed inset-0 bg-black/50 z-40"
+        onClick={onClose}
+      />
+
+      {/* Drawer */}
+      <aside
+        className={`
+          lg:hidden fixed inset-y-0 left-0 w-72 bg-white z-50 shadow-xl
+          transform transition-transform duration-300 ease-in-out
+          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+        `}
+         style={{marginTop: '4rem',}}
+      >
+        {/* Header (Fixed Height) */}
+        <div className="h-16 flex items-center justify-between px-4 border-b">
+          <h2 className="text-lg font-semibold text-gray-800">Admin Menu</h2>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg hover:bg-gray-100"
+          >
+            <X size={22} />
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="h-[calc(100vh-4rem)] overflow-y-auto overscroll-contain">
+          <nav className="p-2 space-y-1">
+            {menuItems.map((item) => (
+              <div key={item.title}>
+                <button
+                  onClick={() =>
+                    item.subItems
+                      ? toggleItem(item.title)
+                      : handleNavigation(item.href)
+                  }
+                  className={`w-full flex items-center justify-between p-3 rounded-lg ${
+                    isActive(item.href)
+                      ? "bg-blue-50 text-blue-700"
+                      : "text-gray-700 hover:bg-gray-50"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    {item.icon}
+                    <span className="font-medium">{item.title}</span>
+                  </div>
+                  {item.subItems &&
+                    (expandedItems.includes(item.title) ? (
+                      <ChevronUp size={18} />
+                    ) : (
+                      <ChevronDown size={18} />
+                    ))}
+                </button>
+
+                {item.subItems && expandedItems.includes(item.title) && (
+                  <div className="ml-8 space-y-1">
+                    {item.subItems.map((sub) => (
+                      <button
+                        key={sub.title}
+                        onClick={() => handleNavigation(sub.href)}
+                        className={`w-full text-left p-2 rounded-lg text-sm ${
+                          pathname === sub.href
+                            ? "bg-gray-100 font-medium"
+                            : "text-gray-600 hover:bg-gray-50"
+                        }`}
+                      >
+                        {sub.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </nav>
+
+          {/* Quick Actions */}
+          <div className="p-4 border-t">
+            <button
+              onClick={() => handleNavigation("/admin/students/add")}
+              className="w-full flex items-center gap-2 p-3 bg-blue-50 text-blue-700 rounded-lg mb-2"
+            >
+              <GraduationCap size={18} />
+              Add New Student
+            </button>
+
+            <button
+              onClick={() => handleNavigation("/admin/fees/collect")}
+              className="w-full flex items-center gap-2 p-3 bg-green-50 text-green-700 rounded-lg"
+            >
+              <Banknote size={18} />
+              Collect Fees
+            </button>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}

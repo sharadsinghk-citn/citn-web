@@ -1,0 +1,23 @@
+// C:\CITN\CITN WEB APP\frontend\src\app\api\fees\earnings\route.ts
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+
+const BACKEND = process.env.BACKEND_URL!;
+
+export async function GET() {
+  const token = (await cookies()).get("token")?.value;
+
+  if (!token) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+
+  const res = await fetch(`${BACKEND}/api/fees/earnings`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    cache: "no-store",
+  });
+
+  const data = await res.json();
+  return NextResponse.json(data, { status: res.status });
+}

@@ -1,0 +1,109 @@
+const express = require("express");
+const auth = require("../middleware/auth");
+const roleCheck = require("../middleware/roleCheck");
+const admin = require("../controllers/adminController");
+const router = express.Router();
+const multer = require("multer");
+const upload = multer({ storage: multer.memoryStorage() });
+
+const uploadEmployeeFiles = multer({
+  storage: multer.memoryStorage(),
+});
+// Protect all routes
+router.use(auth);
+
+router.get("/dashboard/stats", roleCheck("admin"), admin.getEnhancedDashboardStats);
+
+// Users management
+router.get("/users", roleCheck("admin"), admin.getAllUsers);
+router.post("/users", roleCheck("admin"), admin.createUser);
+router.put("/users/soft-delete/:id", roleCheck("admin"), admin.softDeleteUser);
+router.delete("/users/hard-delete/:id", roleCheck("admin"), admin.hardDeleteUser);
+
+
+
+// Generic table CRUD (Admin only)
+router.get("/table/:table", roleCheck("admin"), admin.getTableData);
+router.post("/table/:table", roleCheck("admin"), admin.insertIntoTable);
+router.put("/table/:table/pk/:pk/id/:id", roleCheck("admin"), admin.updateTableData);
+router.delete("/table/:table/pk/:pk/id/:id", roleCheck("admin"), admin.deleteTableData);
+
+// Course CRUD
+router.get("/courses", roleCheck("admin"), admin.getCourses);
+router.post(
+  "/courses",
+  roleCheck("admin"),
+  upload.single("poster"), // 👈 field name match
+  admin.addCourse
+);
+router.put(
+  "/courses/:id",
+  roleCheck("admin"),
+  upload.single("poster"), // 🔥 REQUIRED
+  admin.updateCourse
+);
+// Add these to adminRoutes.js
+
+router.get("/student-initial-codes", roleCheck("admin"), admin.getStudentInitialCodes);
+router.post("/student/assign-course", roleCheck("admin"), admin.assignCourseToStudent);
+router.delete("/student-course/remove/:studentId/:courseId", roleCheck("admin"), admin.removeStudentCourse);
+
+router.delete("/courses/:id", roleCheck("admin"), admin.deleteCourse);
+router.post("/courses/:id/brochure", roleCheck("admin"), admin.uploadBrochure);
+router.get("/courses/:id/brochure", admin.getBrochure);
+router.get("/course-audit", roleCheck("admin"), admin.getCourseAudit);
+
+
+// Employee CRUD
+router.get("/employees", roleCheck("admin"), admin.getEmployeeData);
+router.post(
+  "/employee",
+  uploadEmployeeFiles.fields([
+    { name: "profile", maxCount: 1 },
+    { name: "document", maxCount: 1 }
+  ]),
+  admin.addEmployee
+);
+router.get(
+  "/employee/:id",
+  roleCheck("admin"),
+  admin.getEmployeeById
+);
+
+router.put(
+  "/employee/:id",
+  uploadEmployeeFiles.fields([
+    { name: "profile", maxCount: 1 },
+    { name: "document", maxCount: 1 }
+  ]),
+  admin.updateEmployee
+);
+router.delete("/employees/:id", roleCheck("admin"), admin.deleteEmployee);
+router.get("/search-user", roleCheck("admin"), admin.searchUser);
+router.put("/reset-password/:userId", roleCheck("admin"), admin.resetPassword);
+router.post("/teacher/assign-course", roleCheck("admin"), admin.assignCourseToTeacher);
+router.get("/faculty/no-course", roleCheck("admin"), admin.getFacultyWithoutCourse);
+
+
+// Add to existing routes
+router.get("/tables/manage", roleCheck("admin"), admin.getAllTablesForManagement);
+router.post("/tables/bulk-delete/:table/pk/:pk", roleCheck("admin"), admin.bulkDeleteTableData);
+router.get("/tables/export/:table", roleCheck("admin"), admin.exportTableData);
+
+// Student Routes
+router.post("/student/assign-course", roleCheck("admin"), admin.assignCourseToStudent);
+router.get("/students/no-course", roleCheck("admin"), admin.getStudentsWithoutCourse);
+router.get("/students", roleCheck("admin"), admin.getStudents);
+// 👇 course ke enrolled students (ADMIN)
+router.get(
+  "/courses/:courseId/students",
+  roleCheck("admin"),
+  admin.getStudentsByCourse
+);
+router.get(
+  "/course/:courseId/teacher", roleCheck("admin"),
+  admin.getTeacherByCourse
+);
+
+
+module.exports = router;
