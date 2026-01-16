@@ -16,7 +16,6 @@ async function getAuthToken(req: NextRequest) {
     ""
   );
 }
-
 /* =========================
    GET
 ========================= */
