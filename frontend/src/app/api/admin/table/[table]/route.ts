@@ -1,4 +1,4 @@
-//C:\CITN\CITN WEB APP\frontend\src\app\api\admin\table\[table]\route.ts
+// C:\CITN\CITN WEB APP\frontend\src\app\api\admin\table\[table]\route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
@@ -16,20 +16,21 @@ async function getAuthToken(req: NextRequest) {
     ""
   );
 }
+
 /* =========================
    GET
 ========================= */
 
 export async function GET(
   request: NextRequest,
-  context: { params: Promise<{ path?: string[] }> }
+  context: { params: Promise<{ table: string }> }
 ) {
   try {
-    const { path = [] } = await context.params; // ✅ MUST await
+    const { table } = await context.params;
     const token = await getAuthToken(request);
 
     const query = request.nextUrl.searchParams.toString();
-    const url = `${API_BASE_URL}/api/admin/${path.join("/")}${
+    const url = `${API_BASE_URL}/api/admin/${table}${
       query ? `?${query}` : ""
     }`;
 
@@ -62,14 +63,14 @@ export async function GET(
 
 export async function POST(
   request: NextRequest,
-  context: { params: Promise<{ path?: string[] }> }
+  context: { params: Promise<{ table: string }> }
 ) {
   try {
-    const { path = [] } = await context.params;
+    const { table } = await context.params;
     const token = await getAuthToken(request);
     const body = await request.json();
 
-    const url = `${API_BASE_URL}/api/admin/${path.join("/")}`;
+    const url = `${API_BASE_URL}/api/admin/${table}`;
 
     const response = await fetch(url, {
       method: "POST",
@@ -97,14 +98,14 @@ export async function POST(
 
 export async function PUT(
   request: NextRequest,
-  context: { params: Promise<{ path?: string[] }> }
+  context: { params: Promise<{ table: string }> }
 ) {
   try {
-    const { path = [] } = await context.params;
+    const { table } = await context.params;
     const token = await getAuthToken(request);
     const body = await request.json();
 
-    const url = `${API_BASE_URL}/api/admin/${path.join("/")}`;
+    const url = `${API_BASE_URL}/api/admin/${table}`;
 
     const response = await fetch(url, {
       method: "PUT",
@@ -132,13 +133,13 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  context: { params: Promise<{ path?: string[] }> }
+  context: { params: Promise<{ table: string }> }
 ) {
   try {
-    const { path = [] } = await context.params;
+    const { table } = await context.params;
     const token = await getAuthToken(request);
 
-    const url = `${API_BASE_URL}/api/admin/${path.join("/")}`;
+    const url = `${API_BASE_URL}/api/admin/${table}`;
 
     const response = await fetch(url, {
       method: "DELETE",
