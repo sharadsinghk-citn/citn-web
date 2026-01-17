@@ -264,10 +264,12 @@ useEffect(() => {
         averageMarks = Math.round(total / marksData.length);
       }
 
-      setStats({
-        totalCourses,
-        averageMarks,
-      });
+setStats(prev => ({
+  ...prev,
+  totalCourses,
+  averageMarks,
+}));
+
     } catch (err) {
       console.error("Error fetching stats:", err);
     }

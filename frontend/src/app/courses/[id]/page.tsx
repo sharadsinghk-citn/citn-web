@@ -10,7 +10,7 @@ const THEME = "#f59e0b";
 
 export default function CourseDetailsPage() {
   const params = useParams();
-  const courseId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const courseId = Array.isArray(params.id) ? params.id[0] : params.id ?? "";
   const searchParams = useSearchParams();
   const showEnroll = searchParams.get("enroll");
   const router = useRouter();
@@ -351,7 +351,7 @@ export default function CourseDetailsPage() {
                 className="relative w-full max-w-2xl"
                 onClick={e => e.stopPropagation()}
               >
-                <EnrollForm courseId={courseId} onClose={closeModal} />
+{courseId && <EnrollForm courseId={courseId} onClose={closeModal} />}
               </div>
             </motion.div>
           </>
@@ -501,7 +501,7 @@ function EnrollForm({ courseId, onClose }: { courseId: string; onClose: () => vo
                 onChange={handleChange}
                 placeholder="Your full name"
                 className="w-full px-4 py-3 rounded-xl border border-neutral-300 focus:ring-2 focus:ring-offset-2"
-                style={{ focusRingColor: THEME }}
+                
               />
             </div>
 
@@ -515,7 +515,7 @@ function EnrollForm({ courseId, onClose }: { courseId: string; onClose: () => vo
                 onChange={handleChange}
                 placeholder="10-digit mobile"
                 className="w-full px-4 py-3 rounded-xl border border-neutral-300 focus:ring-2 focus:ring-offset-2"
-                style={{ focusRingColor: THEME }}
+                
               />
             </div>
           </div>
@@ -530,7 +530,7 @@ function EnrollForm({ courseId, onClose }: { courseId: string; onClose: () => vo
               onChange={handleChange}
               placeholder="your@email.com"
               className="w-full px-4 py-3 rounded-xl border border-neutral-300 focus:ring-2 focus:ring-offset-2"
-              style={{ focusRingColor: THEME }}
+              
             />
           </div>
 
@@ -545,7 +545,7 @@ function EnrollForm({ courseId, onClose }: { courseId: string; onClose: () => vo
               rows={2}
               placeholder="Any questions?"
               className="w-full px-4 py-3 rounded-xl border border-neutral-300 resize-none focus:ring-2 focus:ring-offset-2"
-              style={{ focusRingColor: THEME }}
+              
             />
           </div>
 

@@ -204,7 +204,6 @@ export default function EnrollmentsPage() {
         data={filteredEnrollments}
         searchable={true}
         pagination={true}
-        actions={false} 
         pageSize={10}
       />
     </div>

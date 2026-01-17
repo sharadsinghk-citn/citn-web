@@ -13,33 +13,40 @@ import {
   ChevronsRight,
 } from "lucide-react";
 
-interface Column {
+export interface Column<T = any> {
   header: string;
-  accessor: string;
-  cell?: (value: any, row: any) => React.ReactNode;
+  accessor: keyof T | string;
+  cell?: (value: any, row: T) => React.ReactNode;
   width?: string;
 }
 
-interface DataTableProps {
+export interface DataTableProps<T = any> {
   title?: string;
-  columns: Column[];
-  data: any[];
+  columns: Column<T>[];
+  data: T[];
 
   searchable?: boolean;
   pagination?: boolean;
   pageSize?: number;
 
   selectable?: boolean;
-  onRowHover?: (row: any | null) => void;
+  onRowHover?: (row: T | null) => void;
 
-  onView?: (row: any) => void;
-  onEdit?: (row: any) => void;
-  onDelete?: (row: any) => void;
+  onView?: (row: T) => void;
+  onEdit?: (row: T) => void;
+  onDelete?: (row: T) => void;
 
   onRefresh?: () => void;
+
+  // External control
+  totalItems?: number;
+  currentPage?: number;
+  onPageChange?: (page: number) => void;
+
+  loading?: boolean;
 }
 
-export default function DataTable({
+export default function DataTable<T = any>({
   title,
   columns,
   data,
@@ -56,9 +63,15 @@ export default function DataTable({
   onDelete,
 
   onRefresh,
-}: DataTableProps) {
+
+  totalItems,
+  currentPage,
+  onPageChange,
+
+  loading = false,
+}: DataTableProps<T>) {
   const [search, setSearch] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [internalPage, setInternalPage] = useState(1);
   const [selectedRows, setSelectedRows] = useState<number[]>([]);
   const [sortConfig, setSortConfig] = useState<{
     key: string;
@@ -67,13 +80,16 @@ export default function DataTable({
 
   const hasActions = !!(onView || onEdit || onDelete);
 
+  const activePage = currentPage ?? internalPage;
+  const changePage = onPageChange ?? setInternalPage;
+
   /* ================= FILTER ================= */
   const filteredData = useMemo(() => {
     if (!search) return data;
 
-    return data.filter((row) =>
+    return data.filter((row: any) =>
       columns.some((c) =>
-        String(row[c.accessor] ?? "")
+        String(row[c.accessor as string] ?? "")
           .toLowerCase()
           .includes(search.toLowerCase())
       )
@@ -84,7 +100,7 @@ export default function DataTable({
   const sortedData = useMemo(() => {
     if (!sortConfig) return filteredData;
 
-    return [...filteredData].sort((a, b) => {
+    return [...filteredData].sort((a: any, b: any) => {
       const aVal = a[sortConfig.key];
       const bVal = b[sortConfig.key];
 
@@ -95,8 +111,11 @@ export default function DataTable({
   }, [filteredData, sortConfig]);
 
   /* ================= PAGINATION ================= */
-  const totalPages = Math.ceil(sortedData.length / pageSize);
-  const startIndex = (currentPage - 1) * pageSize;
+  const effectiveTotal = totalItems ?? sortedData.length;
+  const totalPages = Math.ceil(effectiveTotal / pageSize);
+
+  const startIndex = (activePage - 1) * pageSize;
+
   const pageData = pagination
     ? sortedData.slice(startIndex, startIndex + pageSize)
     : sortedData;
@@ -135,7 +154,10 @@ export default function DataTable({
           <div className="flex gap-3">
             {searchable && (
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                <Search
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  size={16}
+                />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -166,7 +188,10 @@ export default function DataTable({
                 <th className="p-3 w-10">
                   <input
                     type="checkbox"
-                    checked={selectedRows.length === pageData.length && pageData.length > 0}
+                    checked={
+                      selectedRows.length === pageData.length &&
+                      pageData.length > 0
+                    }
                     onChange={handleSelectAll}
                   />
                 </th>
@@ -174,8 +199,8 @@ export default function DataTable({
 
               {columns.map((col) => (
                 <th
-                  key={col.accessor}
-                  onClick={() => handleSort(col.accessor)}
+                  key={String(col.accessor)}
+                  onClick={() => handleSort(String(col.accessor))}
                   className="p-3 text-left text-xs font-medium uppercase cursor-pointer"
                   style={{ width: col.width }}
                 >
@@ -194,15 +219,30 @@ export default function DataTable({
           </thead>
 
           <tbody className="divide-y">
-            {pageData.length ? (
-              pageData.map((row, i) => {
+            {loading ? (
+              <tr>
+                <td
+                  colSpan={
+                    columns.length +
+                    (selectable ? 1 : 0) +
+                    (hasActions ? 1 : 0)
+                  }
+                  className="p-6 text-center text-gray-500"
+                >
+                  Loading...
+                </td>
+              </tr>
+            ) : pageData.length ? (
+              pageData.map((row: any, i) => {
                 const absoluteIndex = startIndex + i;
 
                 return (
                   <tr
                     key={absoluteIndex}
                     className={`hover:bg-gray-50 ${
-                      selectedRows.includes(absoluteIndex) ? "bg-blue-50" : ""
+                      selectedRows.includes(absoluteIndex)
+                        ? "bg-blue-50"
+                        : ""
                     }`}
                     onMouseEnter={() => onRowHover?.(row)}
                     onMouseLeave={() => onRowHover?.(null)}
@@ -218,10 +258,16 @@ export default function DataTable({
                     )}
 
                     {columns.map((col) => (
-                      <td key={col.accessor} className="p-3 text-sm">
+                      <td
+                        key={String(col.accessor)}
+                        className="p-3 text-sm"
+                      >
                         {col.cell
-                          ? col.cell(row[col.accessor], row)
-                          : row[col.accessor]}
+                          ? col.cell(
+                              (row as any)[col.accessor as string],
+                              row
+                            )
+                          : (row as any)[col.accessor as string]}
                       </td>
                     ))}
 
@@ -271,23 +317,38 @@ export default function DataTable({
       {pagination && totalPages > 1 && (
         <div className="p-4 border-t flex justify-between items-center">
           <span className="text-sm text-gray-500">
-            Showing {startIndex + 1}–{Math.min(startIndex + pageSize, sortedData.length)} of {sortedData.length}
+            Showing {startIndex + 1}–
+            {Math.min(startIndex + pageSize, effectiveTotal)} of{" "}
+            {effectiveTotal}
           </span>
 
           <div className="flex gap-2">
-            <button onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>
+            <button
+              onClick={() => changePage(1)}
+              disabled={activePage === 1}
+            >
               <ChevronsLeft size={16} />
             </button>
-            <button onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}>
+
+            <button
+              onClick={() => changePage(Math.max(1, activePage - 1))}
+            >
               <ChevronLeft size={16} />
             </button>
+
             <span className="px-3 text-sm">
-              {currentPage} / {totalPages}
+              {activePage} / {totalPages}
             </span>
-            <button onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}>
+
+            <button
+              onClick={() =>
+                changePage(Math.min(totalPages, activePage + 1))
+              }
+            >
               <ChevronRight size={16} />
             </button>
-            <button onClick={() => setCurrentPage(totalPages)}>
+
+            <button onClick={() => changePage(totalPages)}>
               <ChevronsRight size={16} />
             </button>
           </div>

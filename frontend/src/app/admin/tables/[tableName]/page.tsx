@@ -191,11 +191,14 @@ export default function TableManagementPage() {
     }
   };
 
-  const handleBulkDelete = async () => {
+const handleBulkDelete = async (): Promise<void> => {
     if (selectedRows.length === 0) return;
 
     const pk = getPrimaryKey();
-    if (!pk) return toast.error("Primary key not found");
+if (!pk) {
+  toast.error("Primary key not found");
+  return;
+}
 
     if (!confirm(`Delete ${selectedRows.length} records?`)) return;
 

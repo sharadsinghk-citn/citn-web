@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import jwt from "jsonwebtoken";
+import  jwt  from "jsonwebtoken";
 
 const PROTECTED_ROUTES = [
   { path: "/admin", role: "admin" },

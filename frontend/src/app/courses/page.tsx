@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Clock, Search, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { Variants } from "framer-motion";
 
 type Course = {
   CourseId: number;
@@ -63,19 +64,31 @@ const priceOptions = [
     setFiltered(result);
   }, [search, priceFilter, courses]);
 
-  const cardVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: (i: number) => ({
-      opacity: 1,
-      y: 0,
-      transition: { delay: i * 0.1, duration: 0.4, ease: "easeOut" }
-    }),
-    hover: {
-      y: -8,
-      scale: 1.02,
-      transition: { duration: 0.2 }
-    }
-  };
+ const cardVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    y: 20,
+  },
+
+  visible: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: {
+      delay: i * 0.1,
+      duration: 0.4,
+      ease: "easeOut" as const,
+    },
+  }),
+
+  hover: {
+    y: -8,
+    scale: 1.02,
+    transition: {
+      duration: 0.2,
+      ease: "easeOut" as const,
+    },
+  },
+};
 
   if (loading) {
     return (

@@ -833,7 +833,6 @@ const currentMonthPending = pendingFeesData.reduce(
   pageSize={filters.pageSize}
   totalItems={filteredStudents.length}
   currentPage={filters.page}
-  actions={false} 
   onPageChange={(page) => handleFilterChange("page", page)}
   loading={loading.students}
 />
