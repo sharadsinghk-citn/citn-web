@@ -6,11 +6,14 @@ import { motion } from "framer-motion";
 
 type ContactPurpose = "general" | "counselling" | "admission" | "feedback";
 
-export default function ContactForm({ 
-  courseId 
-}: { 
+export default function ContactForm({
+  courseId,
+  purpose
+}: {
   courseId?: string;
+  purpose?: string;
 }) {
+
 const [form, setForm] = useState({
   name: "",
   phone: "",

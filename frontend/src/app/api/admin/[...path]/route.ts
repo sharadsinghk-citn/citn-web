@@ -7,14 +7,16 @@ const API_BASE_URL =
 /* =========================
    TOKEN HELPER (COOKIE ONLY)
 ========================= */
-async function getAuthHeader() {
+async function getAuthHeader(): Promise<Record<string, string>> {
   const token = (await cookies()).get("token")?.value;
-  if (!token) return {};
+
+  if (!token) return {} as Record<string, string>;
 
   return {
     Authorization: `Bearer ${token}`,
   };
 }
+
 
 /* =========================
    ALL METHODS
@@ -32,13 +34,12 @@ async function handler(
       query ? `?${query}` : ""
     }`;
 
-    const options: RequestInit = {
-      method,
-      headers: {
-        ...(await getAuthHeader()),
-      },
-      cache: "no-store",
-    };
+const options: RequestInit = {
+  method,
+  headers: await getAuthHeader(),
+  cache: "no-store",
+};
+
 
     if (method !== "GET" && method !== "DELETE") {
       options.headers = {
