@@ -1,16 +1,13 @@
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL!;
 
-export async function PUT(
-  request: Request,
-  context: { params: Promise<{ userId: string }> }
-) {
+export async function PUT(request: NextRequest) {
   try {
-    const { userId } = await context.params;
-    const token = (await cookies()).get("token")?.value;
-    
+    const cookieStore = await cookies();
+    const token = cookieStore.get("token")?.value;
+
     if (!token) {
       return NextResponse.json(
         { message: "Unauthorized" },
@@ -19,11 +16,18 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { newPassword } = body;
+    const { userId, newPassword } = body;
 
-    if (!newPassword) {
+    if (!userId) {
       return NextResponse.json(
-        { message: "New password is required" },
+        { message: "User ID is required" },
+        { status: 400 }
+      );
+    }
+
+    if (!newPassword || newPassword.length < 8) {
+      return NextResponse.json(
+        { message: "Password must be at least 8 characters" },
         { status: 400 }
       );
     }
@@ -43,7 +47,7 @@ export async function PUT(
     const data = await res.json();
     return NextResponse.json(data, { status: res.status });
   } catch (error) {
-    console.error("Error resetting password:", error);
+    console.error("Reset password error:", error);
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }
