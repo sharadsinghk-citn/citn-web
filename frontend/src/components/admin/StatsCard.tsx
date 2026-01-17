@@ -9,9 +9,9 @@ interface StatsCardProps {
     isPositive: boolean;
   };
   subtitle?: string;
-  color?: "blue" | "green" | "orange" | "purple" | "red";
-  loading?: boolean;      // 👈 ADDED
-  small?: boolean;        // 👈 ADDED
+  color?: "blue" | "green" | "orange" | "purple" | "red" | "yellow";
+  loading?: boolean;
+  small?: boolean;
 }
 
 export default function StatsCard({
@@ -24,21 +24,25 @@ export default function StatsCard({
   loading = false,
   small = false,
 }: StatsCardProps) {
-  const colorClasses = {
-    blue: "bg-blue-50 text-blue-700",
-    green: "bg-green-50 text-green-700",
-    orange: "bg-orange-50 text-orange-700",
-    purple: "bg-purple-50 text-purple-700",
-    red: "bg-red-50 text-red-700",
-  };
+const colorClasses = {
+  blue: "bg-blue-50 text-blue-700",
+  green: "bg-green-50 text-green-700",
+  orange: "bg-orange-50 text-orange-700",
+  purple: "bg-purple-50 text-purple-700",
+  red: "bg-red-50 text-red-700",
+  yellow: "bg-yellow-50 text-yellow-700",   // 👈 ADD THIS
+};
 
-  const trendClasses = {
-    blue: "text-blue-600",
-    green: "text-green-600",
-    orange: "text-orange-600",
-    purple: "text-purple-600",
-    red: "text-red-600",
-  };
+
+const trendClasses = {
+  blue: "text-blue-600",
+  green: "text-green-600",
+  orange: "text-orange-600",
+  purple: "text-purple-600",
+  red: "text-red-600",
+  yellow: "text-yellow-600",   // 👈 ADD THIS
+};
+
 
   // 👇 Loading skeleton
   if (loading) {
