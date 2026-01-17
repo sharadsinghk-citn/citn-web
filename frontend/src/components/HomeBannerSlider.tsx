@@ -38,7 +38,7 @@ export default function HomeBannerSlider() {
   return (
     <section className="relative w-full overflow-hidden pt-[70px] hidden md:block">
       <div
-        className="mx-auto overflow-hidden w-full relative group bg-black"
+        className="mx-auto overflow-hidden w-full relative group "
         onMouseEnter={stopAutoSlide}
         onMouseLeave={startAutoSlide}
       >
