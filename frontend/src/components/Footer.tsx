@@ -26,8 +26,8 @@ export default function Footer() {
   // Hide footer for admin, teachers and students routes (including all sub-routes)
   if (
     pathname.startsWith("/admin") ||
-    pathname.startsWith("/teachers") ||
-    pathname.startsWith("/students")
+    pathname.startsWith("/teacher") ||
+    pathname.startsWith("/student")
   ) {
     return null;
   }
