@@ -30,7 +30,7 @@ export async function GET(
     const token = await getAuthToken(request);
 
     const query = request.nextUrl.searchParams.toString();
-    const url = `${API_BASE_URL}/api/admin/${table}${
+    const url = `${API_BASE_URL}/api/admin/table/${table}${
       query ? `?${query}` : ""
     }`;
 

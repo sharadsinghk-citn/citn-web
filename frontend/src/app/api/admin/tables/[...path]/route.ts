@@ -46,11 +46,11 @@ export async function GET(
 
     const contentType = response.headers.get("content-type");
 if (!response.ok) {
-  let message = "Failed to fetch marks";
+  let message = "Upstream API request failed";
 
   try {
     const contentType = response.headers.get("content-type");
-    if (contentType && contentType.includes("application/json")) {
+    if (contentType?.includes("application/json")) {
       const error = await response.json();
       message = error.message || message;
     }
@@ -58,6 +58,7 @@ if (!response.ok) {
 
   return NextResponse.json({ message }, { status: response.status });
 }
+
 
     return NextResponse.json(await response.json());
   } catch (err) {

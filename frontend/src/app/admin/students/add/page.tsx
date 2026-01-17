@@ -16,6 +16,7 @@ import {
   FileText,
 } from "lucide-react";
 import Image from "next/image";
+import { useAuth } from "@/context/AuthContext";
 
 
 interface StudentInitialCode {
@@ -67,6 +68,7 @@ interface FormData {
 
 export default function AddStudentPage() {
   const router = useRouter();
+  const { user, token } = useAuth();
   const [loading, setLoading] = useState(false);
   const [initialCodes, setInitialCodes] = useState<StudentInitialCode[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -110,10 +112,13 @@ export default function AddStudentPage() {
   });
 
   // Fetch initial codes and courses
-  useEffect(() => {
+useEffect(() => {
+  if (token) {
     fetchInitialCodes();
     fetchCourses();
-  }, []);
+  }
+}, [token]);
+
 
   // Generate registration number
   useEffect(() => {
@@ -128,32 +133,48 @@ export default function AddStudentPage() {
       setGeneratedRegNo("");
     }
   }, [formData.StudInitialCodeId, formData.RegistrationNumber, initialCodes]);
-
-  const fetchInitialCodes = async () => {
-    try {
-      const response = await fetch("/api/admin/table/StudentInitialCode");
-      if (response.ok) {
-        const data = await response.json();
-        setInitialCodes(data.filter((code: StudentInitialCode) => code.Active === 1));
+const fetchInitialCodes = async () => {
+  try {
+    const response = await fetch("/api/admin/table/StudentInitialCode", {
+      headers: {
+        Authorization: `Bearer ${token}`
       }
-    } catch (error) {
-      console.error("Error fetching initial codes:", error);
-      toast.error("Failed to load initial codes");
-    }
-  };
+    });
 
-  const fetchCourses = async () => {
-    try {
-      const response = await fetch("/api/admin/courses");
-      if (response.ok) {
-        const data = await response.json();
-        setCourses(data.filter((course: Course) => course.Active === 1));
-      }
-    } catch (error) {
-      console.error("Error fetching courses:", error);
-      toast.error("Failed to load courses");
+    if (response.ok) {
+      const data = await response.json();
+      setInitialCodes(data.filter((code: StudentInitialCode) => code.Active === 1));
+    } else {
+      throw new Error("Unauthorized");
     }
-  };
+  } catch (error) {
+    console.error("Error fetching initial codes:", error);
+    toast.error("Failed to load initial codes");
+  }
+};
+
+
+
+const fetchCourses = async () => {
+  try {
+    const response = await fetch("/api/admin/courses", {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      setCourses(data.filter((course: Course) => course.Active === 1));
+    } else {
+      throw new Error("Unauthorized");
+    }
+  } catch (error) {
+    console.error("Error fetching courses:", error);
+    toast.error("Failed to load courses");
+  }
+};
+
 
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -501,7 +522,7 @@ export default function AddStudentPage() {
           </div>
         </div>
 
-        {/* Course Assignment Section */}
+        {/* Course Assignment Section
         <div className="bg-gray-50 p-4 rounded-lg">
           <h3 className="font-semibold text-gray-900 border-b pb-2 mb-4">Course Assignment</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -540,7 +561,7 @@ export default function AddStudentPage() {
               </p>
             </div>
           )}
-        </div>
+        </div>  */}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Personal Information */}

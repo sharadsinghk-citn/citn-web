@@ -10,19 +10,34 @@ const AUTO_COLUMNS = [
   "active"
 ];
 
-function cleanInsertPayload(data) {
+function cleanInsertPayload(data, userId) {
   const cleaned = {};
+
   for (const key in data) {
     const lower = key.toLowerCase();
-    if (
-      !AUTO_COLUMNS.includes(lower) &&
-      !lower.endsWith("id") // 🔥 prevents PK injection
-    ) {
-      cleaned[key] = data[key];
-    }
+
+    // Skip system managed columns
+    if (AUTO_COLUMNS.includes(lower)) continue;
+
+    // Skip primary key
+    if (lower === "studinitialcodeid") continue;
+
+    cleaned[key] = data[key];
   }
+
+  // 🔥 Ensure Active always exists
+  if (!("Active" in cleaned)) {
+    cleaned["Active"] = 1;
+  }
+
+  // 🔥 Ensure CreatedBy is set
+  if (!("CreatedBy" in cleaned)) {
+    cleaned["CreatedBy"] = userId || 1;   // fallback 1 for safety
+  }
+
   return cleaned;
 }
+
 
 
 // Get all tables in the database

@@ -38,6 +38,7 @@ const ALLOWED_MASTER_TABLES = [
   "MasterDesignation",
   "MasterEmployeeType",
   "StudentInitialCode"
+  
 ];
 
 
