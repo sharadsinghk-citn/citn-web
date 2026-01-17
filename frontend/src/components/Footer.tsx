@@ -118,7 +118,7 @@ export default function Footer() {
             <div className="space-y-3 text-sm text-gray-300">
               <div className="flex items-center gap-2">
                 <Building size={16} className="text-amber-400" />
-                Chattarpur, New Delhi, India
+                Asola Fatehpur Beri, New Delhi, India
               </div>
 
               <div className="flex items-center gap-2">
