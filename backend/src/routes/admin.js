@@ -104,6 +104,11 @@ router.get(
   "/course/:courseId/teacher", roleCheck("admin"),
   admin.getTeacherByCourse
 );
+router.post(
+  "/certificate/preview",
+  roleCheck("admin"),
+  admin.previewCertificate
+);
 
 
 module.exports = router;

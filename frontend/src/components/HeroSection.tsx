@@ -10,7 +10,7 @@ import { ShieldCheck, Star } from "lucide-react";
 export default function HeroSection() {
   return (
     <section className="relative w-full mt-10 bg-white">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-20 pb-16 md:pb-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 lg:pt-20 pb-16 md:pb-24">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           {/* LEFT CONTENT */}
           <motion.div

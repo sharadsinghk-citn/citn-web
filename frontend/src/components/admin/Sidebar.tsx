@@ -18,6 +18,7 @@ import {
   Banknote,
   Download,
   Upload,
+  Award,
 } from "lucide-react";
 
 const menuItems = [
@@ -78,6 +79,11 @@ const menuItems = [
       { title: "Master Tables", href: "/admin/master" },
       { title: "Tables", href: "/admin/tables" },
     ],
+  },
+  {
+    title: "Generate Certificate",
+    href: "/admin/certificates",
+    icon: <Award size={18} />,
   },
   {
     title: "Settings",

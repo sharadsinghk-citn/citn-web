@@ -18,6 +18,7 @@ import {
   GraduationCap,
   Lock,
   User,
+  Award,
 } from "lucide-react";
 import { style } from "framer-motion/client";
 
@@ -80,6 +81,13 @@ const menuItems = [
       { title: "Tables", href: "/admin/tables" },
     ],
   },
+
+  {
+    title: "Generate Certificate",
+    href: "/admin/certificates",
+    icon: <Award size={20} />,
+  },
+  
   {
     title: "Settings",
     href: "/admin/settings",

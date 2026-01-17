@@ -43,6 +43,10 @@ app.use("/api/teacher", require("./routes/teacher"));
 // Static serving (LAN enabled)
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.use("/images", express.static(path.join(__dirname, "images")));
+app.use(
+  "/certificates",
+  express.static(path.join(__dirname, "certificates/generated"))
+);
 
 console.log("Images served from:", path.join(__dirname, "images"));
 

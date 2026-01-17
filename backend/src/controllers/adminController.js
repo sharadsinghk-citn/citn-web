@@ -4,6 +4,13 @@ const fs = require("fs");
 const { connectDB } = require("../config/db");
 const bcrypt = require("bcrypt");
 const multer = require("multer");
+const PizZip = require("pizzip");
+const Docxtemplater = require("docxtemplater");
+const moment = require("moment");
+const docxConverter = require("docx-pdf");
+const libre = require("libreoffice-convert");
+
+
 // Same folders you requested
 const profileDir = path.join(__dirname, "../images/UserProfileImages/ThumbImages");
 const documentDir = path.join(__dirname, "../images/UserDocumentImages");
@@ -38,7 +45,7 @@ const ALLOWED_MASTER_TABLES = [
   "MasterDesignation",
   "MasterEmployeeType",
   "StudentInitialCode"
-  
+
 ];
 
 
@@ -46,7 +53,7 @@ const ALLOWED_MASTER_TABLES = [
 exports.getEnhancedDashboardStats = async (req, res) => {
   try {
     const pool = await connectDB();
-    
+
     // Get all stats in parallel
     const [
       studentsResult,
@@ -98,7 +105,7 @@ WHERE Active = 1;
 
       `)
     ]);
-    
+
     res.json({
       students: studentsResult.recordset[0],
       courses: coursesResult.recordset[0],
@@ -106,7 +113,7 @@ WHERE Active = 1;
       enrollments: enrollmentsResult.recordset[0],
       earnings: earningsResult.recordset[0]
     });
-    
+
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -172,16 +179,16 @@ exports.getAllTablesForManagement = async (req, res) => {
         AND t.TABLE_NAME NOT LIKE 'MS%'
       ORDER BY t.TABLE_NAME
     `);
-    
+
     // Separate master tables from others
-    const masterTables = result.recordset.filter(table => 
+    const masterTables = result.recordset.filter(table =>
       ALLOWED_MASTER_TABLES.includes(table.table_name)
     );
-    
-    const otherTables = result.recordset.filter(table => 
+
+    const otherTables = result.recordset.filter(table =>
       !ALLOWED_MASTER_TABLES.includes(table.table_name)
     );
-    
+
     res.json({
       masterTables: masterTables,
       otherTables: otherTables,
@@ -197,13 +204,13 @@ exports.bulkDeleteTableData = async (req, res) => {
   try {
     const { table, pk } = req.params;
     const { ids } = req.body;
-    
+
     if (!Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({ message: 'No IDs provided' });
     }
-    
+
     const pool = await connectDB();
-    
+
     // Check if table has Active column
     const checkResult = await pool.request().query(`
       SELECT COLUMN_NAME 
@@ -211,10 +218,10 @@ exports.bulkDeleteTableData = async (req, res) => {
       WHERE TABLE_NAME = '${table}' 
         AND COLUMN_NAME = 'Active'
     `);
-    
+
     const idList = ids.map(id => `'${id}'`).join(',');
     let query;
-    
+
     if (checkResult.recordset.length > 0) {
       // Soft delete
       query = `
@@ -229,27 +236,183 @@ exports.bulkDeleteTableData = async (req, res) => {
         WHERE [${pk}] IN (${idList})
       `;
     }
-    
+
     const result = await pool.request().query(query);
-    
-    res.json({ 
+
+    res.json({
       message: `${result.rowsAffected} records deleted successfully`,
-      affected: result.rowsAffected 
+      affected: result.rowsAffected
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
+
+exports.previewCertificate = async (req, res) => {
+  try {
+    const { studentId, courseId, grade, dateOfJoining, issueDate, type } = req.body;
+
+    const pool = await connectDB();
+
+    const result = await pool.request()
+      .input("studentId", studentId)
+      .input("courseId", courseId)
+      .query(`
+        SELECT 
+          s.StudentFirstName + ' ' + ISNULL(s.StudentLastName,'') as name,
+          s.FathersName,
+          s.RegistrationNumber,
+          mc.CourseName,
+          mc.CourseDuration
+        FROM StudentRegistration s
+        JOIN StudentCourseMap scm ON scm.StudentId = s.StudentId
+        JOIN MasterCourse mc ON mc.CourseId = scm.CourseId
+        WHERE s.StudentId=@studentId AND mc.CourseId=@courseId
+      `);
+
+    if (!result.recordset.length) {
+      return res.status(404).json({ message: "Student or Course not found" });
+    }
+
+    const data = result.recordset[0];
+
+    let templateFile = "certificate_template.docx";
+
+    if (type === "account") templateFile = "accountcert_template.docx";
+    if (type === "diploma") templateFile = "diploma_template.docx";
+
+    const templatePath = path.join(
+      __dirname,
+      "../certificates/templates",
+      templateFile
+    );
+
+    if (!fs.existsSync(templatePath)) {
+      return res.status(400).json({ message: "Template not found" });
+    }
+
+    const content = fs.readFileSync(templatePath, "binary");
+
+    const zip = new PizZip(content);
+
+    const doc = new Docxtemplater(zip, {
+      paragraphLoop: true,
+      linebreaks: true
+    });
+
+    doc.render({
+      NAME: data.name || "",
+      FATHERS_NAME: data.FathersName || "",
+      SELECTED_COURSE: data.CourseName || "",
+      GRADE: grade || "",
+      REG_NUM: data.RegistrationNumber || "",
+      COURSE_DUR: data.CourseDuration || "N/A",
+
+      DATE_OF_JOINING: dateOfJoining
+        ? moment(dateOfJoining).format("DD-MM-YYYY")
+        : "",
+
+      COMPLETE_DATE: issueDate
+        ? moment(issueDate).format("DD-MM-YYYY")
+        : "",
+
+      CURRENT_DATE: issueDate
+        ? moment(issueDate).format("DD-MM-YYYY")
+        : moment().format("DD-MM-YYYY"),
+
+      CERTIFICATE_TYPE: type ? type.toUpperCase() : ""
+    });
+
+    const docxBuffer = doc.getZip().generate({
+      type: "nodebuffer"
+    });
+
+    const timestamp = Date.now();
+
+    const safeReg = data.RegistrationNumber.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+    // -------- NEW STORAGE PATH --------
+
+    const basePath = path.join(
+      __dirname,
+      "../certificates/generated"
+    );
+
+    // Ensure folder exists
+    if (!fs.existsSync(basePath)) {
+      fs.mkdirSync(basePath, { recursive: true });
+    }
+
+    const savedDocx = path.join(
+      basePath,
+      `certificate_${safeReg}_${timestamp}.docx`
+    );
+
+    const savedPdf = path.join(
+      basePath,
+      `certificate_${safeReg}_${timestamp}.pdf`
+    );
+
+    fs.writeFileSync(savedDocx, docxBuffer);
+
+    console.log("DOCX successfully created:", savedDocx);
+
+    // -------- CALL PYTHON SCRIPT FOR PDF CONVERSION --------
+
+    const { exec } = require("child_process");
+
+    const pythonScript = path.join(
+      __dirname,
+      "../scripts/convert.py"
+    );
+
+    await new Promise((resolve, reject) => {
+      exec(
+        `python "${pythonScript}" "${savedDocx}" "${savedPdf}"`,
+        (error, stdout, stderr) => {
+          if (error) {
+            console.error("Python Error:", stderr);
+            reject(error);
+          } else {
+            console.log(stdout);
+            resolve();
+          }
+        }
+      );
+    });
+
+    // -------- SHOW PDF PREVIEW TO ADMIN --------
+
+const fileName = path.basename(savedPdf);
+
+const previewUrl = `${req.protocol}://${req.get("host")}/certificates/${fileName}`;
+
+res.json({
+  success: true,
+  previewUrl
+});
+
+
+  } catch (err) {
+    console.error("Certificate Preview Error:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+
+
+
+
 // Export table data to CSV/Excel
 exports.exportTableData = async (req, res) => {
   try {
     const { table } = req.params;
     const { format = 'csv' } = req.query;
-    
+
     const pool = await connectDB();
     const result = await pool.request().query(`SELECT * FROM [dbo].[${table}]`);
-    
+
     if (format === 'json') {
       res.json(result.recordset);
     } else if (format === 'csv') {
@@ -257,10 +420,10 @@ exports.exportTableData = async (req, res) => {
       if (result.recordset.length === 0) {
         return res.status(404).json({ message: 'No data to export' });
       }
-      
+
       const columns = Object.keys(result.recordset[0]);
       let csv = columns.join(',') + '\n';
-      
+
       result.recordset.forEach(row => {
         const values = columns.map(col => {
           let value = row[col];
@@ -272,7 +435,7 @@ exports.exportTableData = async (req, res) => {
         });
         csv += values.join(',') + '\n';
       });
-      
+
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', `attachment; filename=${table}_${Date.now()}.csv`);
       res.send(csv);
@@ -447,7 +610,7 @@ exports.addCourse = async (req, res) => {
       CourseDescription,
       OnWeb,
       Active
-      
+
     } = req.body;
 
     let posterFile = null;
@@ -1114,7 +1277,7 @@ exports.addStudent = async (req, res) => {
     if (!StudentFirstName || !RegistrationNumber || !Dob) {
       return res.status(400).json({ message: "StudentFirstName, RegistrationNumber & DOB are required" });
     }
-    
+
     let profilePath = null;
     let documentPath = null;
 
@@ -1303,7 +1466,7 @@ exports.updateStudent = async (req, res) => {
       keys.push("DocumentImage");
     }
 
-    await request.query(`UPDATE dbo.StudentRegistration SET ${keys.map(k=>`${k}=@${k}`).join(",")} WHERE StudentId=@id`);
+    await request.query(`UPDATE dbo.StudentRegistration SET ${keys.map(k => `${k}=@${k}`).join(",")} WHERE StudentId=@id`);
     res.json({ message: "Student Updated Successfully" });
   } catch (err) {
     res.status(500).json({ message: err.message });
