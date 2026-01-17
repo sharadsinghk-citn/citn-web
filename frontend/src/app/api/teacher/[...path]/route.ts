@@ -7,7 +7,7 @@ const BACKEND_URL =
 /* =========================
    AUTH HEADER HELPER
 ========================= */
-async function getAuthHeader(req: NextRequest) {
+async function getAuthHeader(req: NextRequest): Promise<Record<string, string>> {
   const cookieToken = (await cookies()).get("token")?.value;
   const headerToken = req.headers.get("authorization");
 
@@ -20,6 +20,7 @@ async function getAuthHeader(req: NextRequest) {
       : `Bearer ${token}`,
   };
 }
+
 
 /* =========================
    MAIN HANDLER

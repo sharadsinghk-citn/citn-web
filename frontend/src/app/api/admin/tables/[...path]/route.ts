@@ -8,7 +8,7 @@ const API_BASE_URL =
 /* =========================
    🔐 TOKEN NORMALIZER
 ========================= */
-function getAuthHeader(request: NextRequest) {
+function getAuthHeader(request: NextRequest): Record<string, string> {
   const rawToken =
     request.headers.get("authorization") ||
     request.cookies.get("token")?.value;
