@@ -21,6 +21,21 @@ import {
   Languages,
 } from "lucide-react";
 
+interface Course {
+  CourseId: number;
+  CourseName: string;
+  CourseDuration?: string;
+  CourseFees?: string | number;
+  CoursePoster?: string | null;
+}
+
+type CourseCategoryKey =
+  | "tuition-courses"
+  | "computer-courses"
+  | "language-courses";
+
+
+
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -31,61 +46,67 @@ export default function Navbar() {
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showCoursesMenu, setShowCoursesMenu] = useState(false);
   const [showAboutMenu, setShowAboutMenu] = useState(false);
-  const [activeCourseCategory, setActiveCourseCategory] = useState("tuition-courses");
+const [activeCourseCategory, setActiveCourseCategory] =
+  useState<CourseCategoryKey>("tuition-courses");
   
   // Animation states
   const [isSwitchingCategory, setIsSwitchingCategory] = useState(false);
   const [coursesListKey, setCoursesListKey] = useState(0);
 
-  const [courses, setCourses] = useState({
-    "tuition-courses": [],
-    "computer-courses": [],
-    "language-courses": []
-  });
+  
+const [courses, setCourses] = useState<Record<CourseCategoryKey, Course[]>>({
+  "tuition-courses": [],
+  "computer-courses": [],
+  "language-courses": []
+});
+
 
   const [loadingCourses, setLoadingCourses] = useState(false);
 
-  const categorizeCourses = (courseList) => {
-    const categorized = {
-      "tuition-courses": [],
-      "computer-courses": [],
-      "language-courses": []
-    };
+const categorizeCourses = (
+  courseList: Course[]
+): Record<CourseCategoryKey, Course[]> => {
 
-    courseList.forEach((course) => {
-      const title = course.CourseName?.toLowerCase() || "";
-
-      if (
-        title.includes("computer") ||
-        title.includes("excel") ||
-        title.includes("tally") ||
-        title.includes("dtp") ||
-        title.includes("typing") ||
-        title.includes("web") ||
-        title.includes("graphic") ||
-        title.includes("desktop") ||
-        title.includes("ms office") ||
-        title.includes("ai") ||
-        title.includes("diploma in computer")
-      ) {
-        categorized["computer-courses"].push(course);
-      }
-      else if (
-        title.includes("english") ||
-        title.includes("german") ||
-        title.includes("french") ||
-        title.includes("speaking") ||
-        title.includes("language")
-      ) {
-        categorized["language-courses"].push(course);
-      }
-      else {
-        categorized["tuition-courses"].push(course);
-      }
-    });
-
-    return categorized;
+  const categorized: Record<CourseCategoryKey, Course[]> = {
+    "tuition-courses": [],
+    "computer-courses": [],
+    "language-courses": []
   };
+
+  courseList.forEach((course: Course) => {
+    const title = course.CourseName?.toLowerCase() || "";
+
+    if (
+      title.includes("computer") ||
+      title.includes("excel") ||
+      title.includes("tally") ||
+      title.includes("dtp") ||
+      title.includes("typing") ||
+      title.includes("web") ||
+      title.includes("graphic") ||
+      title.includes("desktop") ||
+      title.includes("ms office") ||
+      title.includes("ai") ||
+      title.includes("diploma in computer")
+    ) {
+      categorized["computer-courses"].push(course);
+    }
+    else if (
+      title.includes("english") ||
+      title.includes("german") ||
+      title.includes("french") ||
+      title.includes("speaking") ||
+      title.includes("language")
+    ) {
+      categorized["language-courses"].push(course);
+    }
+    else {
+      categorized["tuition-courses"].push(course);
+    }
+  });
+
+  return categorized;
+};
 
   useEffect(() => {
     const fetchCourses = async () => {
@@ -122,41 +143,47 @@ export default function Navbar() {
   }, []);
 
   // Close menus when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (!event.target.closest(".user-menu") && showUserMenu) {
-        setShowUserMenu(false);
-      }
-      if (!event.target.closest(".courses-menu") && showCoursesMenu) {
-        setShowCoursesMenu(false);
-      }
-      if (!event.target.closest(".about-menu") && showAboutMenu) {
-        setShowAboutMenu(false);
-      }
-    };
+useEffect(() => {
+  const handleClickOutside = (event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showUserMenu, showCoursesMenu, showAboutMenu]);
+    if (!target) return;
+
+    if (!target.closest(".user-menu") && showUserMenu) {
+      setShowUserMenu(false);
+    }
+
+    if (!target.closest(".courses-menu") && showCoursesMenu) {
+      setShowCoursesMenu(false);
+    }
+
+    if (!target.closest(".about-menu") && showAboutMenu) {
+      setShowAboutMenu(false);
+    }
+  };
+
+  document.addEventListener("mousedown", handleClickOutside);
+  return () => document.removeEventListener("mousedown", handleClickOutside);
+}, [showUserMenu, showCoursesMenu, showAboutMenu]);
 
   const handleLogout = async () => {
     await logout();
     router.push("/login");
   };
 
-  const handleCourseClick = (courseId) => {
+const handleCourseClick = (courseId: number) => {
     router.push(`/courses/${courseId}`);
     setShowCoursesMenu(false);
     setShowMobileMenu(false);
   };
 
-  const handleAboutNavigation = (route) => {
+const handleAboutNavigation = (route: string) => {
     router.push(route);
     setShowAboutMenu(false);
     setShowMobileMenu(false);
   };
 
-  const handleCourseCategorySelect = (category) => {
+const handleCourseCategorySelect = (category: CourseCategoryKey) => {
     if (activeCourseCategory === category) return;
     
     // Trigger category switch animation
@@ -171,26 +198,31 @@ export default function Navbar() {
     }, 150);
   };
 
-  const courseCategories = [
-    {
-      key: "tuition-courses",
-      label: "Tuition Courses",
-      icon: <GraduationCap size={16} />,
-      description: "Academic excellence programs"
-    },
-    {
-      key: "computer-courses",
-      label: "Computer Courses",
-      icon: <Monitor size={16} />,
-      description: "Technology and IT programs"
-    },
-    {
-      key: "language-courses",
-      label: "Language Courses",
-      icon: <Languages size={16} />,
-      description: "Language proficiency programs"
-    },
-  ];
+ const courseCategories: {
+  key: CourseCategoryKey;
+  label: string;
+icon: React.ReactNode;
+  description: string;
+}[] = [
+  {
+    key: "tuition-courses",
+    label: "Tuition Courses",
+    icon: <GraduationCap size={16} />,
+    description: "Academic excellence programs"
+  },
+  {
+    key: "computer-courses",
+    label: "Computer Courses",
+    icon: <Monitor size={16} />,
+    description: "Technology and IT programs"
+  },
+  {
+    key: "language-courses",
+    label: "Language Courses",
+    icon: <Languages size={16} />,
+    description: "Language proficiency programs"
+  },
+];
 
   const aboutMenuItems = [
     { label: "About Institution", route: "/about" },
@@ -407,7 +439,7 @@ export default function Navbar() {
                               No courses available
                             </div>
                           ) : (
-                            courses[activeCourseCategory]?.map((course, index) => (
+courses[activeCourseCategory]?.map((course: Course, index: number) => (
                               <div
                                 key={course.CourseId}
                                 className="group p-4 rounded-lg border hover:border-blue-300 hover:bg-gradient-to-r from-blue-50 to-white transition-all duration-300 cursor-pointer transform hover:scale-[1.02] hover:shadow-lg"
@@ -441,9 +473,10 @@ export default function Navbar() {
                                       }
                                       alt={course.CourseName}
                                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                                      onError={(e) => {
-                                        e.target.src = "/placeholder.png";
-                                      }}
+                                  onError={(e) => {
+  (e.target as HTMLImageElement).src = "/placeholder.png";
+}}
+
                                     />
                                   </div>
 
@@ -720,7 +753,7 @@ export default function Navbar() {
                                 onClick={() => {
                                   setActiveCourseCategory(category.key);
                                   // Navigate to courses page with filter
-                                  router.push(`/courses?category=${category.key}`);
+router.push(`/courses?category=${category.key as CourseCategoryKey}`);
                                   setShowMobileMenu(false);
                                 }}
                                 className="w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gradient-to-r from-blue-50 to-white text-gray-600 transition-all duration-300 transform hover:translate-x-2"
