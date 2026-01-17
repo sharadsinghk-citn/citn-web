@@ -71,7 +71,7 @@ export default function HeroSection() {
             </div>
 
             <p className="mt-8 text-sm text-gray-500">
-              Chattarpur, Delhi • Founded 2006 • Trusted Since 2009
+              Asola Fatehpur Beri, Delhi • Founded 2006 • Trusted Since 2009
             </p>
           </motion.div>
 

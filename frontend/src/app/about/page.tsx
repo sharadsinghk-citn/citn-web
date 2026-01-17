@@ -367,7 +367,7 @@ function FounderMessage() {
                 <div className="flex items-center gap-4 text-sm text-gray-500">
                   <div className="flex items-center gap-1">
                     <MapPin className="w-4 h-4" />
-                    <span>Delhi, Chattarpur</span>
+                    <span>Delhi, Asola Fatehpur Beri</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Clock className="w-4 h-4" />
@@ -470,7 +470,7 @@ function Achievements() {
   const list = [
     "Thousands of Successful Students",
     "Recognized Certifications",
-    "Top Rated Institute in Chattarpur",
+    "Top Rated Institute in Asola Fatehpur Beri",
     "18+ Years of Excellence",
     "Industry-Relevant Curriculum",
     "Personalized Attention",
