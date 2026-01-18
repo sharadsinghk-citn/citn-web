@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/api/", "/admin/", "/dashboard/"],
     },
-    sitemap: "https://citn.in/sitemap.xml",
+    sitemap: "https://www.citn.in/sitemap.xml",
   };
 }

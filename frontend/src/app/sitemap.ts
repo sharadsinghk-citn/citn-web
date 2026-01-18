@@ -14,14 +14,16 @@ async function getCourses() {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = "https://citn.in";
+
+  // PRIMARY DOMAIN – must match Vercel production domain
+  const baseUrl = "https://www.citn.in";
 
   const courses = await getCourses();
 
   const courseUrls = courses.map((course: any) => ({
     url: `${baseUrl}/courses/${course.CourseId}`,
     lastModified: new Date(),
-    changeFrequency: "weekly",
+    changeFrequency: "weekly" as const,
     priority: 0.9,
   }));
 
@@ -29,22 +31,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {
       url: baseUrl,
       lastModified: new Date(),
-      changeFrequency: "daily",
+      changeFrequency: "daily" as const,
       priority: 1.0,
     },
     {
       url: `${baseUrl}/about`,
       lastModified: new Date(),
+      changeFrequency: "monthly" as const,
       priority: 0.8,
     },
     {
       url: `${baseUrl}/contact`,
       lastModified: new Date(),
+      changeFrequency: "monthly" as const,
       priority: 0.8,
     },
     {
       url: `${baseUrl}/courses`,
       lastModified: new Date(),
+      changeFrequency: "weekly" as const,
       priority: 0.9,
     },
     ...courseUrls,
