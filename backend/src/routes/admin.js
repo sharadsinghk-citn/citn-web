@@ -18,6 +18,7 @@ router.get("/dashboard/stats", roleCheck("admin"), admin.getEnhancedDashboardSta
 router.get("/users", roleCheck("admin"), admin.getAllUsers);
 router.post("/users", roleCheck("admin"), admin.createUser);
 router.put("/users/soft-delete/:id", roleCheck("admin"), admin.softDeleteUser);
+router.put("/users/activate/:id", roleCheck("admin"), admin.activateUser);
 router.delete("/users/hard-delete/:id", roleCheck("admin"), admin.hardDeleteUser);
 
 

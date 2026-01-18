@@ -20,6 +20,7 @@ import {
   Monitor,
   Languages,
 } from "lucide-react";
+import Link from "next/link";
 
 interface Course {
   CourseId: number;
@@ -46,67 +47,67 @@ export default function Navbar() {
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showCoursesMenu, setShowCoursesMenu] = useState(false);
   const [showAboutMenu, setShowAboutMenu] = useState(false);
-const [activeCourseCategory, setActiveCourseCategory] =
-  useState<CourseCategoryKey>("tuition-courses");
-  
+  const [activeCourseCategory, setActiveCourseCategory] =
+    useState<CourseCategoryKey>("tuition-courses");
+
   // Animation states
   const [isSwitchingCategory, setIsSwitchingCategory] = useState(false);
   const [coursesListKey, setCoursesListKey] = useState(0);
 
-  
-const [courses, setCourses] = useState<Record<CourseCategoryKey, Course[]>>({
-  "tuition-courses": [],
-  "computer-courses": [],
-  "language-courses": []
-});
+
+  const [courses, setCourses] = useState<Record<CourseCategoryKey, Course[]>>({
+    "tuition-courses": [],
+    "computer-courses": [],
+    "language-courses": []
+  });
 
 
   const [loadingCourses, setLoadingCourses] = useState(false);
 
-const categorizeCourses = (
-  courseList: Course[]
-): Record<CourseCategoryKey, Course[]> => {
+  const categorizeCourses = (
+    courseList: Course[]
+  ): Record<CourseCategoryKey, Course[]> => {
 
-  const categorized: Record<CourseCategoryKey, Course[]> = {
-    "tuition-courses": [],
-    "computer-courses": [],
-    "language-courses": []
+    const categorized: Record<CourseCategoryKey, Course[]> = {
+      "tuition-courses": [],
+      "computer-courses": [],
+      "language-courses": []
+    };
+
+    courseList.forEach((course: Course) => {
+      const title = course.CourseName?.toLowerCase() || "";
+
+      if (
+        title.includes("computer") ||
+        title.includes("excel") ||
+        title.includes("tally") ||
+        title.includes("dtp") ||
+        title.includes("typing") ||
+        title.includes("web") ||
+        title.includes("graphic") ||
+        title.includes("desktop") ||
+        title.includes("ms office") ||
+        title.includes("ai") ||
+        title.includes("diploma in computer")
+      ) {
+        categorized["computer-courses"].push(course);
+      }
+      else if (
+        title.includes("english") ||
+        title.includes("german") ||
+        title.includes("french") ||
+        title.includes("speaking") ||
+        title.includes("language")
+      ) {
+        categorized["language-courses"].push(course);
+      }
+      else {
+        categorized["tuition-courses"].push(course);
+      }
+    });
+
+    return categorized;
   };
-
-  courseList.forEach((course: Course) => {
-    const title = course.CourseName?.toLowerCase() || "";
-
-    if (
-      title.includes("computer") ||
-      title.includes("excel") ||
-      title.includes("tally") ||
-      title.includes("dtp") ||
-      title.includes("typing") ||
-      title.includes("web") ||
-      title.includes("graphic") ||
-      title.includes("desktop") ||
-      title.includes("ms office") ||
-      title.includes("ai") ||
-      title.includes("diploma in computer")
-    ) {
-      categorized["computer-courses"].push(course);
-    }
-    else if (
-      title.includes("english") ||
-      title.includes("german") ||
-      title.includes("french") ||
-      title.includes("speaking") ||
-      title.includes("language")
-    ) {
-      categorized["language-courses"].push(course);
-    }
-    else {
-      categorized["tuition-courses"].push(course);
-    }
-  });
-
-  return categorized;
-};
 
   useEffect(() => {
     const fetchCourses = async () => {
@@ -143,53 +144,53 @@ const categorizeCourses = (
   }, []);
 
   // Close menus when clicking outside
-useEffect(() => {
-  const handleClickOutside = (event: MouseEvent) => {
-    const target = event.target as HTMLElement | null;
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
 
-    if (!target) return;
+      if (!target) return;
 
-    if (!target.closest(".user-menu") && showUserMenu) {
-      setShowUserMenu(false);
-    }
+      if (!target.closest(".user-menu") && showUserMenu) {
+        setShowUserMenu(false);
+      }
 
-    if (!target.closest(".courses-menu") && showCoursesMenu) {
-      setShowCoursesMenu(false);
-    }
+      if (!target.closest(".courses-menu") && showCoursesMenu) {
+        setShowCoursesMenu(false);
+      }
 
-    if (!target.closest(".about-menu") && showAboutMenu) {
-      setShowAboutMenu(false);
-    }
-  };
+      if (!target.closest(".about-menu") && showAboutMenu) {
+        setShowAboutMenu(false);
+      }
+    };
 
-  document.addEventListener("mousedown", handleClickOutside);
-  return () => document.removeEventListener("mousedown", handleClickOutside);
-}, [showUserMenu, showCoursesMenu, showAboutMenu]);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showUserMenu, showCoursesMenu, showAboutMenu]);
 
   const handleLogout = async () => {
     await logout();
     router.push("/login");
   };
 
-const handleCourseClick = (courseId: number) => {
+  const handleCourseClick = (courseId: number) => {
     router.push(`/courses/${courseId}`);
     setShowCoursesMenu(false);
     setShowMobileMenu(false);
   };
 
-const handleAboutNavigation = (route: string) => {
+  const handleAboutNavigation = (route: string) => {
     router.push(route);
     setShowAboutMenu(false);
     setShowMobileMenu(false);
   };
 
-const handleCourseCategorySelect = (category: CourseCategoryKey) => {
+  const handleCourseCategorySelect = (category: CourseCategoryKey) => {
     if (activeCourseCategory === category) return;
-    
+
     // Trigger category switch animation
     setIsSwitchingCategory(true);
     setCoursesListKey(prev => prev + 1); // Force re-render for animation
-    
+
     setTimeout(() => {
       setActiveCourseCategory(category);
       setTimeout(() => {
@@ -198,31 +199,31 @@ const handleCourseCategorySelect = (category: CourseCategoryKey) => {
     }, 150);
   };
 
- const courseCategories: {
-  key: CourseCategoryKey;
-  label: string;
-icon: React.ReactNode;
-  description: string;
-}[] = [
-  {
-    key: "tuition-courses",
-    label: "Tuition Courses",
-    icon: <GraduationCap size={16} />,
-    description: "Academic excellence programs"
-  },
-  {
-    key: "computer-courses",
-    label: "Computer Courses",
-    icon: <Monitor size={16} />,
-    description: "Technology and IT programs"
-  },
-  {
-    key: "language-courses",
-    label: "Language Courses",
-    icon: <Languages size={16} />,
-    description: "Language proficiency programs"
-  },
-];
+  const courseCategories: {
+    key: CourseCategoryKey;
+    label: string;
+    icon: React.ReactNode;
+    description: string;
+  }[] = [
+      {
+        key: "tuition-courses",
+        label: "Tuition Courses",
+        icon: <GraduationCap size={16} />,
+        description: "Academic excellence programs"
+      },
+      {
+        key: "computer-courses",
+        label: "Computer Courses",
+        icon: <Monitor size={16} />,
+        description: "Technology and IT programs"
+      },
+      {
+        key: "language-courses",
+        label: "Language Courses",
+        icon: <Languages size={16} />,
+        description: "Language proficiency programs"
+      },
+    ];
 
   const aboutMenuItems = [
     { label: "About Institution", route: "/about" },
@@ -311,6 +312,12 @@ icon: React.ReactNode;
                 className="object-contain"
               />
             </div>
+            <div className="block sm:hidden">
+            <div className="font-bold leading-tight text-gray-900 transition-all duration-300 group-hover:text-blue-600">
+              <span className="text-xl">CITN</span>
+            </div>
+            </div>
+
             <div className="hidden sm:block font-semibold leading-tight text-gray-900 transition-all duration-300 group-hover:text-blue-600">
               <span className="text-sm">Centre For Information</span>
               <br />
@@ -318,6 +325,7 @@ icon: React.ReactNode;
                 Technology And Network
               </span>
             </div>
+            
           </div>
         </div>
 
@@ -326,38 +334,38 @@ icon: React.ReactNode;
           <div className="hidden lg:flex items-center justify-center gap-6 flex-1 px-8">
             {mainNavigationLinks.map((link) => (
               <div key={link.label} className="relative">
-                {link.route ? (
-                  <button
-                    onClick={() => router.push(link.route)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 transition-all duration-300 ${pathname === link.route
-                        ? "text-blue-600 font-medium bg-blue-50 scale-105"
-                        : "text-gray-700 hover:text-blue-600 hover:scale-105"
-                      }`}
-                  >
-                    <span className="transition-transform duration-300 group-hover:rotate-12">
-                      {link.icon}
-                    </span>
-                    <span>{link.label}</span>
-                  </button>
-                ) : (
+          {link.route ? (
+  <Link
+    href={link.route}
+    className={`flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 transition-all duration-300 ${
+      pathname === link.route
+        ? "text-blue-600 font-medium bg-blue-50 scale-105"
+        : "text-gray-700 hover:text-blue-600 hover:scale-105"
+    }`}
+  >
+    <span>{link.icon}</span>
+    <span>{link.label}</span>
+  </Link>
+) : (
+
                   <button
                     onClick={link.onClick}
                     className={`flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 transition-all duration-300 ${(link.label === "Courses" && showCoursesMenu) ||
-                        (link.label === "About" && showAboutMenu)
-                        ? "text-blue-600 font-medium bg-blue-50 scale-105"
-                        : "text-gray-700 hover:text-blue-600 hover:scale-105"
+                      (link.label === "About" && showAboutMenu)
+                      ? "text-blue-600 font-medium bg-blue-50 scale-105"
+                      : "text-gray-700 hover:text-blue-600 hover:scale-105"
                       }`}
                   >
                     <span className="transition-transform duration-300 group-hover:rotate-12">
                       {link.icon}
                     </span>
                     <span>{link.label}</span>
-                    <ChevronDown 
-                      size={16} 
+                    <ChevronDown
+                      size={16}
                       className={`ml-1 transition-transform duration-300 ${(link.label === "Courses" && showCoursesMenu) ||
-                          (link.label === "About" && showAboutMenu)
-                          ? "rotate-180"
-                          : ""
+                        (link.label === "About" && showAboutMenu)
+                        ? "rotate-180"
+                        : ""
                         }`}
                     />
                   </button>
@@ -378,14 +386,14 @@ icon: React.ReactNode;
                               key={category.key}
                               onClick={() => handleCourseCategorySelect(category.key)}
                               className={`w-full text-left p-3 rounded-lg transition-all duration-300 transform ${activeCourseCategory === category.key
-                                  ? "bg-white shadow-lg border border-blue-100 text-blue-600 scale-[1.02] translate-x-1"
-                                  : "hover:bg-gray-100 text-gray-700 hover:translate-x-1 hover:shadow-md"
+                                ? "bg-white shadow-lg border border-blue-100 text-blue-600 scale-[1.02] translate-x-1"
+                                : "hover:bg-gray-100 text-gray-700 hover:translate-x-1 hover:shadow-md"
                                 }`}
                             >
                               <div className="flex items-center gap-3">
                                 <div className={`p-2 rounded-lg transition-all duration-300 ${activeCourseCategory === category.key
-                                    ? "bg-gradient-to-br from-blue-50 to-blue-100 text-blue-600 shadow-inner"
-                                    : "bg-gray-100 text-gray-600 group-hover:bg-gray-200"
+                                  ? "bg-gradient-to-br from-blue-50 to-blue-100 text-blue-600 shadow-inner"
+                                  : "bg-gray-100 text-gray-600 group-hover:bg-gray-200"
                                   }`}>
                                   {category.icon}
                                 </div>
@@ -424,9 +432,9 @@ icon: React.ReactNode;
                             View All →
                           </button>
                         </div>
-                        
+
                         {/* Animated Courses List */}
-                        <div key={`${activeCourseCategory}-${coursesListKey}`} 
+                        <div key={`${activeCourseCategory}-${coursesListKey}`}
                           className={`grid grid-cols-1 gap-3 transition-all duration-300 ${isSwitchingCategory ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}>
                           {loadingCourses ? (
                             <div className="text-center py-10 text-gray-500">
@@ -439,7 +447,7 @@ icon: React.ReactNode;
                               No courses available
                             </div>
                           ) : (
-courses[activeCourseCategory]?.map((course: Course, index: number) => (
+                            courses[activeCourseCategory]?.map((course: Course, index: number) => (
                               <div
                                 key={course.CourseId}
                                 className="group p-4 rounded-lg border hover:border-blue-300 hover:bg-gradient-to-r from-blue-50 to-white transition-all duration-300 cursor-pointer transform hover:scale-[1.02] hover:shadow-lg"
@@ -473,9 +481,9 @@ courses[activeCourseCategory]?.map((course: Course, index: number) => (
                                       }
                                       alt={course.CourseName}
                                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                                  onError={(e) => {
-  (e.target as HTMLImageElement).src = "/placeholder.png";
-}}
+                                      onError={(e) => {
+                                        (e.target as HTMLImageElement).src = "/placeholder.png";
+                                      }}
 
                                     />
                                   </div>
@@ -491,7 +499,7 @@ courses[activeCourseCategory]?.map((course: Course, index: number) => (
                                         Duration: {course.CourseDuration}
                                       </p>
                                     )}
-                                    
+
                                     {course.CourseFees && (
                                       <p className="text-sm font-medium text-gray-700 mt-1 transition-colors duration-300 group-hover:text-green-600">
                                         Fees: {course.CourseFees}
@@ -508,7 +516,7 @@ courses[activeCourseCategory]?.map((course: Course, index: number) => (
                             ))
                           )}
                         </div>
-                        
+
                         <div className="mt-6 pt-6 border-t">
                           <button
                             onClick={() => {
@@ -579,7 +587,7 @@ courses[activeCourseCategory]?.map((course: Course, index: number) => (
 
         {/* Right Section: Notifications & User Menu */}
         <div className="flex items-center gap-3">
-       
+
 
           {/* User Info & Dropdown */}
           {isAuthenticated && user && (
@@ -659,11 +667,11 @@ courses[activeCourseCategory]?.map((course: Course, index: number) => (
       {showMobileMenu && !isDashboardRoute && (
         <div className="lg:hidden fixed inset-0 z-40">
           {/* Backdrop with animation */}
-          <div 
+          <div
             className="fixed inset-0 bg-black/50 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setShowMobileMenu(false)}
           ></div>
-          
+
           {/* Mobile Menu Panel */}
           <div className="fixed inset-y-0 left-0 w-80 bg-white shadow-xl overflow-y-auto animate-in slide-in-from-left duration-300">
             <div className="p-6">
@@ -677,7 +685,9 @@ courses[activeCourseCategory]?.map((course: Course, index: number) => (
                       height={40}
                     />
                   </div>
+
                   <div>
+
                     <div className="font-semibold text-gray-900 text-sm">
                       Centre For Information
                     </div>
@@ -695,99 +705,45 @@ courses[activeCourseCategory]?.map((course: Course, index: number) => (
               </div>
 
               {/* Mobile Navigation Links */}
-              <nav className="space-y-2">
-                {mainNavigationLinks.map((link, index) => (
-                  <div key={link.label} 
-                    style={{ animationDelay: `${index * 100}ms` }}
-                    className="animate-in slide-in-from-left duration-300"
-                  >
-                    {link.route ? (
-                      <button
-                        onClick={() => {
-                          router.push(link.route);
-                          setShowMobileMenu(false);
-                        }}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gradient-to-r from-gray-50 to-white text-gray-700 transition-all duration-300 transform hover:translate-x-2"
-                      >
-                        <span className="transition-transform duration-300 group-hover:rotate-12">
-                          {link.icon}
-                        </span>
-                        <span>{link.label}</span>
-                      </button>
-                    ) : (
-                      <div>
-                        <button
-                          onClick={() => {
-                            if (link.label === "Courses") {
-                              setShowCoursesMenu(!showCoursesMenu);
-                              setShowAboutMenu(false);
-                            } else if (link.label === "About") {
-                              setShowAboutMenu(!showAboutMenu);
-                              setShowCoursesMenu(false);
-                            }
-                          }}
-                          className="w-full flex items-center justify-between px-4 py-3 rounded-lg hover:bg-gradient-to-r from-gray-50 to-white text-gray-700 transition-all duration-300"
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className="transition-transform duration-300 group-hover:rotate-12">
-                              {link.icon}
-                            </span>
-                            <span>{link.label}</span>
-                          </div>
-                          <ChevronDown
-                            size={16}
-                            className={`transition-transform duration-300 ${(link.label === "Courses" && showCoursesMenu) ||
-                                (link.label === "About" && showAboutMenu)
-                                ? "rotate-180"
-                                : ""
-                              }`}
-                          />
-                        </button>
+             {/* Simple Mobile Navigation - SEO Friendly */}
+<nav className="space-y-2">
+  <Link
+    href="/"
+    onClick={() => setShowMobileMenu(false)}
+    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-50 text-gray-700 transition-all"
+  >
+    <Home size={18} />
+    Home
+  </Link>
 
-                        {/* Mobile Courses Submenu */}
-                        {link.label === "Courses" && showCoursesMenu && (
-                          <div className="ml-8 mt-2 space-y-2 animate-in slide-in-from-left duration-300">
-                            {courseCategories.map((category, catIndex) => (
-                              <button
-                                key={category.key}
-                                onClick={() => {
-                                  setActiveCourseCategory(category.key);
-                                  // Navigate to courses page with filter
-router.push(`/courses?category=${category.key as CourseCategoryKey}`);
-                                  setShowMobileMenu(false);
-                                }}
-                                className="w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gradient-to-r from-blue-50 to-white text-gray-600 transition-all duration-300 transform hover:translate-x-2"
-                                style={{ animationDelay: `${catIndex * 50}ms` }}
-                              >
-                                <span className="transition-transform duration-300 group-hover:scale-110">
-                                  {category.icon}
-                                </span>
-                                <span>{category.label}</span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
+  <Link
+    href="/courses"
+    onClick={() => setShowMobileMenu(false)}
+    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-50 text-gray-700 transition-all"
+  >
+    <BookOpen size={18} />
+    Courses
+  </Link>
 
-                        {/* Mobile About Submenu */}
-                        {link.label === "About" && showAboutMenu && (
-                          <div className="ml-8 mt-2 space-y-2 animate-in slide-in-from-left duration-300">
-                            {aboutMenuItems.slice(0, 4).map((item, itemIndex) => (
-                              <button
-                                key={item.label}
-                                onClick={() => handleAboutNavigation(item.route)}
-                                className="w-full text-left px-4 py-2 rounded-lg hover:bg-gradient-to-r from-gray-50 to-white text-gray-600 transition-all duration-300 transform hover:translate-x-2"
-                                style={{ animationDelay: `${itemIndex * 50}ms` }}
-                              >
-                                {item.label}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </nav>
+  <Link
+    href="/about"
+    onClick={() => setShowMobileMenu(false)}
+    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-50 text-gray-700 transition-all"
+  >
+    <Users size={18} />
+    About
+  </Link>
+
+  <Link
+    href="/contact"
+    onClick={() => setShowMobileMenu(false)}
+    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-50 text-gray-700 transition-all"
+  >
+    <Phone size={18} />
+    Contact Us
+  </Link>
+</nav>
+
 
               {/* Mobile Auth Buttons */}
               {!isAuthenticated && (
@@ -812,11 +768,11 @@ router.push(`/courses?category=${category.key as CourseCategoryKey}`);
       {showMobileMenu && isDashboardRoute && (
         <div className="lg:hidden fixed inset-0 z-40">
           {/* Backdrop with animation */}
-          <div 
+          <div
             className="fixed inset-0 bg-black/50 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setShowMobileMenu(false)}
           ></div>
-          
+
           <div className="fixed inset-y-0 left-0 w-64 bg-white shadow-xl p-6 animate-in slide-in-from-left duration-300">
             <div className="flex items-center justify-between mb-8">
               <h2 className="font-semibold text-gray-900 animate-pulse">

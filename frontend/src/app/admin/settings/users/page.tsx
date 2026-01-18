@@ -97,6 +97,22 @@ export default function UsersPage() {
     );
   };
 
+  const handleActivateUser = async (id: number) => {
+  try {
+    const res = await fetch(`/api/admin/users/activate/${id}`, {
+      method: "PUT",
+    });
+
+    if (!res.ok) throw new Error("Failed to activate user");
+
+    toast.success("User activated successfully");
+    load();
+  } catch (error) {
+    toast.error("Failed to activate user");
+    console.error(error);
+  }
+};
+
   return (
     <div className="max-w-7xl mx-auto p-4 md:p-6">
       {/* Header */}
@@ -208,15 +224,25 @@ export default function UsersPage() {
                     {isAdmin && (
                       <td className="py-4 px-6">
                         <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => {
-                              setSelectedUser(u);
-                              setShowSoftDeleteModal(true);
-                            }}
-                            className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors"
-                          >
-                            <EyeOff size={14} /> Deactivate
-                          </button>
+                          {u.Active ? (
+  <button
+    onClick={() => {
+      setSelectedUser(u);
+      setShowSoftDeleteModal(true);
+    }}
+    className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors"
+  >
+    <EyeOff size={14} /> Deactivate
+  </button>
+) : (
+  <button
+    onClick={() => handleActivateUser(u.UserId)}
+    className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-green-700 bg-green-50 hover:bg-green-100 rounded-lg transition-colors"
+  >
+    <Eye size={14} /> Activate
+  </button>
+)}
+
                           <button
                             onClick={() => {
                               setSelectedUser(u);

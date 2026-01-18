@@ -1,20 +1,9 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 export async function GET() {
   try {
-    // 🔐 Get token from cookies
-    const token = (await cookies()).get("token")?.value;
-
-    if (!token) {
-      return NextResponse.json(
-        { message: "Not authenticated" },
-        { status: 401 }
-      );
-    }
-
     // 🌐 Backend URL
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+    const backendUrl = process.env.BACKEND_URL;
 
     if (!backendUrl) {
       return NextResponse.json(
@@ -23,13 +12,12 @@ export async function GET() {
       );
     }
 
-    // 📡 Call backend API
+    // 📡 Call backend API – NO AUTH REQUIRED
     const response = await fetch(
       `${backendUrl}/api/public/courses`,
       {
         method: "GET",
         headers: {
-          Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
         cache: "no-store",
@@ -48,6 +36,7 @@ export async function GET() {
 
     // ✅ Success
     return NextResponse.json(data, { status: 200 });
+
   } catch (error) {
     console.error("Public courses API error:", error);
 

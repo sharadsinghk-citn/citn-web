@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Clock, Search, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Variants } from "framer-motion";
-
+import Image from "next/image";
 type Course = {
   CourseId: number;
   CourseName: string;
@@ -90,13 +90,92 @@ const priceOptions = [
   },
 };
 
-  if (loading) {
-    return (
-      <section className="py-24 text-center text-neutral-500">
-        Loading courses...
-      </section>
-    );
-  }
+ if (!loading && courses.length === 0) {
+  return (
+    <section className="px-4 sm:px-6 py-24 bg-gradient-to-b from-neutral-50 via-white to-neutral-50">
+      <div className="max-w-4xl mx-auto text-center">
+
+        {/* SEO Hidden Content for Google */}
+        <div className="sr-only">
+          <h1>Computer Courses at CITN Institute – Asola Fatehpur Beri, South Delhi</h1>
+          <p>
+            CITN Institute offers professional computer courses including Tally, Web Development, Graphic Design, DCA, ADCA, English Speaking and job-oriented IT training in Asola Fatehpur Beri, Mehrauli, South Delhi.
+          </p>
+        </div>
+
+        <h1
+          className="font-extrabold text-2xl md:text-5xl text-neutral-900 leading-tight"
+        >
+          CITN's Industry-Ready Courses
+          <span
+            className="block mt-1 mb-10 md:mt-2"
+            style={{ color: THEME }}
+          >
+            Designed for Real Careers
+          </span>
+        </h1>
+
+        <p className="text-gray-700 mb-6 max-w-2xl mx-auto">
+          Our course catalog is currently being updated with the latest programs.  
+          Please{" "}
+          <a
+            href="/contact"
+            className="text-amber-600 font-semibold hover:underline"
+          >
+            contact CITN Institute
+          </a>{" "}
+          to know more about available computer courses in Asola Fatehpur Beri, South Delhi.
+        </p>
+
+        <p className="text-sm text-neutral-500 mb-8">
+          You can also visit our institute directly for free course counselling and guidance.
+        </p>
+
+        {/* Visual Banner Section */}
+        <div className="flex justify-center">
+          <div className="hidden sm:block">
+            <Image
+              src={"/HomeBanner/222.png"}
+              width={1200}
+              height={300}
+              alt="CITN Institute computer courses banner South Delhi"
+              className="rounded-2xl shadow-md"
+            />
+          </div>
+
+          <div className="block sm:hidden">
+            <Image
+              src={"/HomeBanner/mob2.png"}
+              width={600}
+              height={300}
+              alt="CITN mobile banner showing computer courses"
+              className="rounded-2xl shadow-md"
+            />
+          </div>
+        </div>
+
+        {/* Helpful Actions */}
+        <div className="mt-10 flex flex-col sm:flex-row justify-center gap-4">
+          <a
+            href="/contact"
+            className="px-6 py-3 bg-amber-600 text-white font-semibold rounded-xl hover:bg-amber-700 transition"
+          >
+            Contact for Courses
+          </a>
+
+          <a
+            href="/about"
+            className="px-6 py-3 border border-neutral-300 text-neutral-700 font-semibold rounded-xl hover:bg-neutral-50 transition"
+          >
+            About CITN Institute
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
 
   return (
     <section className="px-4 sm:px-6 py-24 bg-gradient-to-b from-neutral-50 via-white to-neutral-50">

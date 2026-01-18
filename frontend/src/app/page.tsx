@@ -14,34 +14,33 @@ import { CTASection } from "@/components/CTAsec";
 export default function Home() {
   return (
     <main>
-      {/* Top Visual Attraction */}
+
+      {/* ===== SEO INTRO TEXT FOR GOOGLE ===== */}
+      <section className="sr-only">
+        <h1>
+          CITN Institute – Best Computer Training Institute in Asola Fatehpur Beri, South Delhi
+        </h1>
+
+        <p>
+          CITN Institute is a leading computer training center in Asola Fatehpur Beri, Mehrauli, South Delhi offering practical and job-oriented computer courses including Tally, Graphic Design, Web Development, DCA, ADCA and professional IT training since 2009.
+        </p>
+
+        <p>
+          We provide affordable computer education with expert trainers, offline interactive classes and industry-recognized certifications for students from Asola, Fatehpur Beri, Chattarpur, Mehrauli and nearby South Delhi areas.
+        </p>
+      </section>
+      {/* ===================================== */}
+
       <HomeBannerSlider />
-
-      {/* Core Hero Message */}
       <HeroSection />
-
-      {/* Social Proof Stats */}
       <StatsStrip />
-
-      {/* Immediate Trust Signals */}
       <TrustBanner />
-
-      {/* WHY CHOOSE CITN - Strong Value Proposition */}
       <ValueProposition />
-
-      {/* What Makes Us Special */}
       <WhyUsSection />
-
-      {/* Main Offer - Courses */}
       <CourseShowcase />
-
-      {/* Student Success Proof */}
       <Testimonials />
-
-      {/* Clear Learning Roadmap */}
       <HowItWorks />
-
-      <CTASection></CTASection>
+      <CTASection />
     </main>
   );
 }

@@ -13,7 +13,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import Link from "next/link";
-
+import Image from "next/image";
 type Course = {
   CourseId: number;
   CourseName: string;
@@ -96,15 +96,39 @@ export default function CourseShowcase() {
       courses.length ? (i - 1 + courses.length) % courses.length : 0
     );
 
-  if (loading) {
-    return (
-      <section className="px-3 md:px-6 py-12 md:py-20">
-        <div className="max-w-7xl mx-auto">
-          <div className="h-[280px] md:h-[520px] rounded-3xl bg-neutral-200 animate-pulse" />
-        </div>
-      </section>
-    );
-  }
+if (!loading && courses.length === 0) {
+  return (
+    <section className="px-6 py-16 text-center">
+     <h1 className="
+          font-extrabold 
+          text-2xl md:text-5xl 
+          text-neutral-900 leading-tight
+        ">
+          CITN's Industry-Ready Courses
+          <span className="block mt-1 mb-10 md:mt-2" style={{ color: THEME }}>
+            Designed for Real Careers
+          </span>
+        </h1>
+
+      <p className="text-gray-700 mb-4">
+        Courses are currently being updated.  
+        Please <a href="/contact" className="text-amber-600 font-semibold">Contact CITN Institute </a>  
+         to know more about available computer courses in Asola Fatehpur Beri, South Delhi.
+      </p>
+      <center>
+<div className="hidden sm:block">
+
+      <Image src={"/HomeBanner/222.png"} width={10000} height={200} alt={""}></Image>
+</div>
+<div className="block sm:hidden">
+      <Image src={"/HomeBanner/mob2.png"} width={10000} height={200} alt={""}></Image>
+
+</div>
+      </center>
+    </section>
+  );
+}
+
 
   return (
     <section className="px-3 md:px-6">
@@ -264,7 +288,7 @@ export default function CourseShowcase() {
                         </Link>
 
                         <Link
-                          href={`/courses/${activeCourse.CourseId}`}
+                          href={`/courses`}
                           className="
                             px-4 md:px-6 py-2 md:py-3 
                             rounded-lg md:rounded-xl 
@@ -273,7 +297,7 @@ export default function CourseShowcase() {
                             text-center
                           "
                         >
-                          View Curriculum
+                          View Courses
                         </Link>
                       </div>
                     </div>

@@ -478,6 +478,24 @@ exports.createUser = async (req, res) => {
   }
 };
 
+exports.activateUser = async (req, res) => {
+  try {
+    const pool = await connectDB();
+
+    await pool.request()
+      .input("id", req.params.id)
+      .query(`
+        UPDATE dbo.UserDetail
+        SET Active = 1, UpdatedOn = GETDATE()
+        WHERE UserId = @id
+      `);
+
+    res.json({ message: "User activated successfully" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
 
 exports.softDeleteUser = async (req, res) => {
   try {
