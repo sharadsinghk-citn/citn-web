@@ -62,8 +62,7 @@ export default function NotFoundPage() {
             ">
               {[
                 { label: "Courses", link: "/courses" },
-                { label: "Student Login", link: "/student/login" },
-                { label: "Verify Certificate", link: "/verify" }
+                { label: "Student Login", link: "/login" },
               ].map((item, i) => (
                 <Link
                   key={i}
