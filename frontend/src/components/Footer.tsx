@@ -11,23 +11,25 @@ import {
   Twitter, 
   Instagram, 
   Youtube,
-  BookOpen,
-  GraduationCap,
-  Users,
   Shield,
   ArrowRight,
-  Building,
-  Calendar
+  Building
 } from "lucide-react";
 
 export default function Footer() {
   const pathname = usePathname();
 
-  // Hide footer for admin, teachers and students routes (including all sub-routes)
+  // Reliable 404 detection
+  const isNotFoundPage =
+    typeof document !== "undefined" &&
+    document.body?.getAttribute("data-not-found") === "true";
+
+  // Hide footer for admin, teachers, students and 404 pages
   if (
     pathname.startsWith("/admin") ||
     pathname.startsWith("/teacher") ||
-    pathname.startsWith("/student")
+    pathname.startsWith("/student") ||
+    isNotFoundPage
   ) {
     return null;
   }
@@ -54,7 +56,6 @@ export default function Footer() {
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           
-          {/* Logo & About */}
           <div>
             <div className="flex items-center gap-4 mb-4">
               <div className="relative w-14 h-14">
@@ -67,8 +68,10 @@ export default function Footer() {
               </div>
 
               <div>
-                <h3 className="text-2xl font-bold ">Centre For Information </h3>
-                <p className="text-gray-400 text-sm flex items-center gap-1">
+                <h3 className="text-2xl font-bold">
+                  Centre For Information
+                </h3>
+                <p className="text-gray-400 text-sm">
                   Technology And Network
                 </p>
               </div>
@@ -93,7 +96,6 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Quick Links */}
           <div>
             <h4 className="text-lg font-semibold mb-4">Quick Links</h4>
             <ul className="space-y-2 text-sm">
@@ -111,7 +113,6 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Contact Info */}
           <div>
             <h4 className="text-lg font-semibold mb-4">Contact Us</h4>
 
@@ -146,7 +147,6 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Bottom Bar */}
         <div className="mt-10 pt-6 border-t border-gray-700 text-center text-gray-500 text-sm">
           <p className="mt-3">
             © {new Date().getFullYear()} CITN. All rights reserved.
