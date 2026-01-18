@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 
 type Props = {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 };
 
 async function getCourse(id: string) {
@@ -19,7 +19,8 @@ async function getCourse(id: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const course = await getCourse(params.id);
+  const { id } = await params;
+  const course = await getCourse(id);
 
   if (!course) {
     return {
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title: `${course.CourseName} – CITN Institute`,
       description: course.CourseDescription,
-      url: `https://citn.in/courses/${params.id}`,
+      url: `https://citn.in/courses/${id}`,
       images: [
         {
           url: `https://citn.in/images/courses/${course.CoursePoster}`,
@@ -48,7 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
 
     alternates: {
-      canonical: `https://citn.in/courses/${params.id}`,
+      canonical: `https://citn.in/courses/${id}`,
     },
   };
 }
@@ -58,9 +59,10 @@ export default async function CourseLayout({
   params,
 }: {
   children: React.ReactNode;
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  const course = await getCourse(params.id);
+  const { id } = await params;
+  const course = await getCourse(id);
 
   if (!course) return <>{children}</>;
 
@@ -96,7 +98,7 @@ export default async function CourseLayout({
         "@type": "ListItem",
         position: 3,
         name: course.CourseName,
-        item: `https://citn.in/courses/${params.id}`,
+        item: `https://citn.in/courses/${id}`,
       },
     ],
   };
