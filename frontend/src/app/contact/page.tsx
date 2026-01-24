@@ -178,7 +178,7 @@ export default function ContactPage() {
               </motion.div>
             </div>
 
-            {/* RIGHT - FORM & QUICK CONTACT 
+            {/* RIGHT - FORM & QUICK CONTACT */}
             <aside className="sticky top-24">
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
@@ -197,7 +197,7 @@ export default function ContactPage() {
               </motion.div>
 
              
-            </aside> */}
+            </aside> 
           </div>
         </div>
       </section>
