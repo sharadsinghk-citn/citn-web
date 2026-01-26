@@ -166,86 +166,108 @@ export default function AddTeacherPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setLoading(true);
 
-    try {
-      const formDataToSend = new FormData();
+  try {
+    const formDataToSend = new FormData();
 
-      // Append all form data
-      Object.entries(formData).forEach(([key, value]) => {
-        if (key !== "ProfileImage" && key !== "DocumentImage" && value !== undefined) {
+    /* ================= ADD GENERATED EMP CODE ================= */
+    if (!generatedCode) {
+      toast.error("Employee Code not generated");
+      setLoading(false);
+      return;
+    }
+
+    formDataToSend.append("EmpCode", generatedCode); // ✅ REQUIRED BY BACKEND
+
+    /* ================= APPEND OTHER FORM DATA ================= */
+    Object.entries(formData).forEach(([key, value]) => {
+      if (
+        key !== "ProfileImage" &&
+        key !== "DocumentImage" &&
+        value !== undefined &&
+        value !== null
+      ) {
+        // Fix Salary → INT
+        if (key === "Salary") {
+          formDataToSend.append(key, parseInt(value).toString());
+        } else {
           formDataToSend.append(key, value.toString());
         }
-      });
-
-      // Append files if they exist
-      if (formData.ProfileImage) {
-        formDataToSend.append("profile", formData.ProfileImage);
       }
-      if (formData.DocumentImage) {
-        formDataToSend.append("document", formData.DocumentImage);
-      }
+    });
 
-      const response = await fetch("/api/admin/employee", {
-        method: "POST",
-        body: formDataToSend,
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success(
-          `Teacher added successfully!\nUsername: ${data.username}\nDefault Password: ${data.defaultPass}`,
-          { autoClose: 10000 }
-        );
-        
-        // Reset form after success
-        setFormData({
-          EmpInitialCodeId: "",
-          EmpCodeNumber: "",
-          EmployeeName: "",
-          EmployeeTypeId: "2",
-          PostTypeId: "",
-          DOJ: new Date().toISOString().split("T")[0],
-          FathersName: "",
-          Gender: "",
-          Salary: "",
-          Married: "0",
-          PresentAddress: "",
-          PermanentAddress: "",
-          MobileNo: "",
-          EmailId: "",
-          EducationQualification: "",
-          ProfessionalQualification: "",
-          TotalExperience: "",
-          ReferenceBy: "",
-          LastWorkingPlace: "",
-          Active: "1",
-        });
-        setProfilePreview(null);
-        setDocumentPreview(null);
-        setGeneratedCode("");
-        
-        // Clear file inputs
-        if (profileFileRef.current) profileFileRef.current.value = "";
-        if (documentFileRef.current) documentFileRef.current.value = "";
-        
-        // Navigate after delay
-        setTimeout(() => {
-          router.push("/admin/teachers");
-        }, 3000);
-      } else {
-        toast.error(`Error: ${data.message || "Failed to add teacher"}`);
-      }
-    } catch (error) {
-      console.error("Error adding teacher:", error);
-      toast.error("Failed to add teacher. Please try again.");
-    } finally {
-      setLoading(false);
+    /* ================= FILE UPLOAD ================= */
+    if (formData.ProfileImage) {
+      formDataToSend.append("profile", formData.ProfileImage);
     }
-  };
+
+    if (formData.DocumentImage) {
+      formDataToSend.append("document", formData.DocumentImage);
+    }
+
+    /* ================= API CALL ================= */
+    const response = await fetch("/api/admin/employee", {
+      method: "POST",
+      body: formDataToSend,
+    });
+
+    const data = await response.json();
+
+    /* ================= RESPONSE ================= */
+    if (response.ok) {
+      toast.success(
+        `Teacher added successfully!\nUsername: ${data.username}\nDefault Password: ${data.defaultPass}`,
+        { autoClose: 10000 }
+      );
+
+      // Reset form
+      setFormData({
+        EmpInitialCodeId: "",
+        EmpCodeNumber: "",
+        EmployeeName: "",
+        EmployeeTypeId: "2",
+        PostTypeId: "",
+        DOJ: new Date().toISOString().split("T")[0],
+        FathersName: "",
+        Gender: "",
+        Salary: "",
+        Married: "0",
+        PresentAddress: "",
+        PermanentAddress: "",
+        MobileNo: "",
+        EmailId: "",
+        EducationQualification: "",
+        ProfessionalQualification: "",
+        TotalExperience: "",
+        ReferenceBy: "",
+        LastWorkingPlace: "",
+        Active: "1",
+      });
+
+      setProfilePreview(null);
+      setDocumentPreview(null);
+      setGeneratedCode("");
+
+      if (profileFileRef.current) profileFileRef.current.value = "";
+      if (documentFileRef.current) documentFileRef.current.value = "";
+
+      setTimeout(() => {
+        router.push("/admin/teachers");
+      }, 3000);
+    } else {
+      toast.error(`Error: ${data.message || "Failed to add teacher"}`);
+    }
+  } catch (error) {
+    console.error("Error adding teacher:", error);
+    toast.error("Failed to add teacher. Please try again.");
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -559,7 +581,7 @@ export default function AddTeacherPage() {
                 value={formData.Salary}
                 onChange={handleChange}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                step="0.01"
+                step="1"
                 required
               />
             </div>

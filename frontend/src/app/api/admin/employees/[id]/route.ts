@@ -1,3 +1,4 @@
+// frontend/src/app/api/admin/employees/[id]/route.ts
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 

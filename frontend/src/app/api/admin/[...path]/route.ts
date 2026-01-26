@@ -1,3 +1,4 @@
+// frontend/src/app/api/admin/[...path]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
@@ -41,13 +42,22 @@ const options: RequestInit = {
 };
 
 
-    if (method !== "GET" && method !== "DELETE") {
-      options.headers = {
-        ...options.headers,
-        "Content-Type": "application/json",
-      };
-      options.body = JSON.stringify(await request.json());
-    }
+if (method !== "GET" && method !== "DELETE") {
+  const contentType = request.headers.get("content-type");
+
+  if (contentType?.includes("multipart/form-data")) {
+    // Forward FormData as-is
+    options.body = await request.formData();
+  } else {
+    options.headers = {
+      ...options.headers,
+      "Content-Type": "application/json",
+    };
+
+    options.body = JSON.stringify(await request.json());
+  }
+}
+
 
     const response = await fetch(url, options);
 
