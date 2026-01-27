@@ -3,6 +3,9 @@ import { Providers } from "./provider";
 import Navbar from "@/components/Navbar";
 import { AuthProvider } from "@/context/AuthContext";
 import { ToastContainer } from "react-toastify";
+import { useAppMode } from "@/hooks/useAppMode";
+import AppLayoutWrapper from "@/components/AppLayoutWrapper";
+
 import "react-toastify/dist/ReactToastify.css";
 
 import "./globals.css";
@@ -146,11 +149,11 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <AuthProvider>
           <Providers>
-            <Navbar />
-            <ToastContainer position="top-right" autoClose={3000} />
+<AppLayoutWrapper>
+             <ToastContainer position="top-right" autoClose={3000} />
             {children}
+  </AppLayoutWrapper> 
           </Providers>
-          <Footer />
         </AuthProvider>
       </body>
     </html>
