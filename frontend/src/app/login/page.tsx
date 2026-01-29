@@ -23,16 +23,39 @@ export default function LoginPage() {
   const router = useRouter();
 
 
-  // ---------------- MOBILE DETECTION ----------------
+  // ---------------- MOBILE + DOMAIN + ROUTE DETECTION ----------------
   useEffect(() => {
+
+    if (typeof window === "undefined") return;
+
     const isMobile =
       /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    const dismissed = localStorage.getItem("citn_app_popup");
+    const host = window.location.hostname.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
 
-    if (isMobile && !dismissed) {
+    // Domains
+    const isAppDomain = host === "app.citn.in";
+    const isMainDomain =
+      host === "citn.in" || host === "www.citn.in";
+
+    // Routes
+    const isLoginPage =
+      path === "/login" || path.startsWith("/login/");
+
+    /*
+      Show popup ONLY when:
+      - Mobile
+      - Main domain
+      - Login page
+      - NOT app subdomain
+    */
+    if (isMobile && isMainDomain && isLoginPage && !isAppDomain) {
       setShowAppPopup(true);
+    } else {
+      setShowAppPopup(false);
     }
+
   }, []);
 
 
@@ -93,7 +116,6 @@ export default function LoginPage() {
 
   // ---------------- CLOSE POPUP ----------------
   const closePopup = () => {
-    localStorage.setItem("citn_app_popup", "true");
     setShowAppPopup(false);
   };
 
