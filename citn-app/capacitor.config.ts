@@ -7,15 +7,18 @@ const config: CapacitorConfig = {
 
   webDir: 'dist',
 
-
   server: {
+
     androidScheme: 'https',
-    cleartext: true,
-  allowNavigation: [
-    'citn.in',
-    'www.citn.in',
-    '*.citn.in'
-  ]
+
+    cleartext: false, // ❗ disable http
+
+    allowNavigation: [
+      'app.citn.in',
+      'citn.in',
+      '*.citn.in'
+    ],
+
   },
 
   plugins: {

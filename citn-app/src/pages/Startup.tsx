@@ -11,7 +11,7 @@ const Startup: React.FC = () => {
 
   const checkInternet = async () => {
     try {
-      await fetch('https://www.google.com/generate_204', {
+      await fetch('https://app.citn.in/ping', {
         mode: 'no-cors',
       });
       return true;

@@ -13,7 +13,7 @@ import {
 
 import { useEffect, useState } from 'react';
 
-const HOME_URL = 'https://www.citn.in/login?app=true';
+const HOME_URL = 'https://app.citn.in/login?app=true';
 
 const Home: React.FC = () => {
 
@@ -25,7 +25,7 @@ const Home: React.FC = () => {
   // Real Internet Check
   const checkInternet = async () => {
     try {
-      await fetch('https://www.google.com/generate_204', {
+      await fetch('https://app.citn.in/ping', {
         mode: 'no-cors',
       });
       return true;
