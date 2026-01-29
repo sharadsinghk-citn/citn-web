@@ -135,7 +135,7 @@ export default function LoginPage() {
             </p>
 
             <a
-              href="https://citn.in/CITN-Institute.apk"
+              href="https://citn.in/CITN-APP.apk"
               className="flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white py-3 rounded-xl font-semibold mb-3"
             >
               <Download size={18} />
