@@ -3,55 +3,118 @@
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Menu } from "lucide-react";
+
 import Sidebar from "@/components/admin/Sidebar";
-import MobileNavbar from "@/components/admin/MobileNavbar";
 import MobileDrawer from "@/components/admin/MobileDrawer";
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { token, user } = useAuth();
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { token, user, loading, logout } = useAuth();
   const router = useRouter();
-  const [isMobile, setIsMobile] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  /* ===============================
+      Auth + Role Protection
+  =============================== */
   useEffect(() => {
-    if (!token) router.replace("/login");
-    if (user && user.role !== "admin") router.replace("/");
-  }, [token, user, router]);
+    if (!loading) {
+      if (!token) router.replace("/login");
+      else if (user?.role !== "admin") router.replace("/");
+    }
+  }, [token, user, loading, router]);
 
-  // Check for mobile screen size
-  useEffect(() => {
-    const checkIfMobile = () => {
-      setIsMobile(window.innerWidth < 1024); // lg breakpoint
-    };
+  /* ===============================
+      Prevent UI Flash
+  =============================== */
+  if (loading || !token || !user || user.role !== "admin") return null;
 
-    checkIfMobile();
-    window.addEventListener("resize", checkIfMobile);
-    return () => window.removeEventListener("resize", checkIfMobile);
-  }, []);
-
-  if (!token || !user || user.role !== "admin") return null;
+  /* ===============================
+      Logout Handler
+  =============================== */
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login");
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Desktop Sidebar */}
-      <div className="hidden lg:block">
+
+      {/* ===============================
+          Top Navbar
+      =============================== */}
+      <header className="fixed top-0 left-0 right-0 h-16 bg-white border-b z-30">
+        <div className="h-full px-4 flex items-center justify-between">
+
+          {/* Left */}
+          <div className="flex items-center gap-3">
+
+            {/* Mobile Menu Button */}
+            <button
+              onClick={() => setIsDrawerOpen(true)}
+              className="lg:hidden p-2 hover:bg-gray-100 rounded-lg"
+            >
+              <Menu size={20} />
+            </button>
+
+            <h1 className="font-semibold text-gray-900">
+              Admin Panel
+            </h1>
+
+          </div>
+
+          {/* Right */}
+          <div className="flex items-center gap-4">
+
+            <span className="text-sm font-medium text-gray-800">
+              Welcome, {user.UserName}
+            </span>
+
+            <button
+              onClick={handleLogout}
+              className="px-4 py-2 text-sm rounded-lg bg-red-500 text-white hover:bg-red-600 transition"
+            >
+              Logout
+            </button>
+
+          </div>
+
+        </div>
+      </header>
+
+
+      {/* ===============================
+          Desktop Sidebar
+      =============================== */}
+      <div className="hidden lg:block fixed top-16 left-0 h-[calc(100vh-4rem)] w-64 bg-white border-r z-20">
         <Sidebar />
       </div>
-      
-      {/* Mobile Navbar */}
-      <div className="lg:hidden">
-        <MobileNavbar onOpenMenu={() => setDrawerOpen(true)} />
-      </div>
 
-      {/* Mobile Drawer */}
-      <MobileDrawer isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-      {/* Main Content */}
-      <main 
-  className="transition-all duration-300 lg:ml-64 pb-16 lg:pb-0 pt-20 lg:pt-20"
- >
-        <div className="p-4 sm:p-6">{children}</div>
+      {/* ===============================
+          Mobile Drawer
+      =============================== */}
+      <MobileDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+      />
+
+
+      {/* ===============================
+          Main Content
+      =============================== */}
+      <main className="pt-16 lg:pl-64 min-h-screen">
+
+        <div className="p-4 sm:p-6">
+          {children}
+        </div>
+
       </main>
+
     </div>
   );
 }
