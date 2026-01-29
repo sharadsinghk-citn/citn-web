@@ -6,11 +6,14 @@ import { useEffect, useState } from "react";
 import TeacherSidebar from "@/components/teacher/TeacherSidebar";
 import TeacherMobileNavbar from "@/components/teacher/TeacherMobileNavbar";
 import TeacherMobileDrawer from "@/components/teacher/TeacherMobileDrawer";
-import { Menu, Bell, Search, User } from "lucide-react";
-import Footer from "@/components/Footer";
+import { Menu } from "lucide-react";
 
-export default function TeacherLayout({ children }: { children: React.ReactNode }) {
-  const { token, user, loading } = useAuth();
+export default function TeacherLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { token, user, loading, logout } = useAuth();
   const router = useRouter();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
@@ -23,11 +26,18 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
 
   if (loading || !token || !user || user.role !== "teacher") return null;
 
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login");
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Top Navbar */}
       <header className="fixed top-0 left-0 right-0 h-16 bg-white border-b z-30">
         <div className="h-full px-4 flex items-center justify-between">
+
+          {/* Left */}
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsDrawerOpen(true)}
@@ -35,32 +45,31 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
             >
               <Menu size={20} />
             </button>
-            <h1 className="font-semibold">Teacher Portal</h1>
+
+            <h1 className="font-semibold text-gray-900">
+              Teacher Portal
+            </h1>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:block relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4" />
-              <input
-                className="pl-9 pr-4 py-2 border rounded-lg text-sm w-64"
-                placeholder="Search..."
-              />
-            </div>
+          {/* Right - Welcome + Logout */}
+          <div className="flex items-center gap-4">
 
-            <button className="p-2 hover:bg-gray-100 rounded-lg">
-              <Bell size={20} />
+            <span className="text-sm font-medium text-gray-800">
+              Welcome, {user.UserName}
+            </span>
+
+            <button
+              onClick={handleLogout}
+              className="px-4 py-2 text-sm rounded-lg bg-red-500 text-white hover:bg-red-600 transition"
+            >
+              Logout
             </button>
 
-            <button className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded-lg">
-              <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center">
-                <User size={16} className="text-blue-600" />
-              </div>
-              <span className="hidden sm:inline text-sm">Profile</span>
-            </button>
           </div>
         </div>
       </header>
 
+      {/* Drawer */}
       <TeacherMobileDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
@@ -69,12 +78,12 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       <TeacherSidebar />
       <TeacherMobileNavbar onOpenMenu={() => setIsDrawerOpen(true)} />
 
+      {/* Main Content */}
       <main className="pt-16 lg:pl-64 pb-16">
         <div className="p-4 lg:p-6 max-w-7xl mx-auto">
           {children}
         </div>
       </main>
-    
     </div>
   );
 }
