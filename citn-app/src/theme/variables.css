@@ -1,10 +1,30 @@
-/* For information on how to create your own theme, please refer to:
-http://ionicframework.com/docs/theming/ */
+/* Force Light Theme */
+
 :root {
+
+  --ion-color-scheme: light;
+
   --ion-background-color: #ffffff;
   --ion-text-color: #000000;
+
+  --ion-toolbar-background: #ffffff;
+  --ion-toolbar-color: #000000;
+
+  --ion-item-background: #ffffff;
+
+  --ion-color-primary: #ad2732;
+  --ion-color-primary-rgb: 173,39,50;
+  --ion-color-primary-contrast: #ffffff;
+
+}
+
+/* Disable dark mode completely */
+
+html {
+  color-scheme: light !important;
 }
 
 body {
-  background: #ffffff;
+  background: white !important;
+  color: black !important;
 }

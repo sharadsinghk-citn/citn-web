@@ -8,14 +8,20 @@ import { Preferences } from '@capacitor/preferences';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Pagination } from 'swiper/modules';
 import { useHistory } from 'react-router';
+import { useRef } from 'react';
 
 import 'swiper/css';
 import 'swiper/css/pagination';
+
+import type { Swiper as SwiperType } from 'swiper';
 
 const Onboarding: React.FC = () => {
 
   const history = useHistory();
 
+  const swiperRef = useRef<SwiperType | null>(null);
+
+  // Finish onboarding
   const finishOnboarding = async () => {
     await Preferences.set({
       key: 'onboarded',
@@ -25,68 +31,113 @@ const Onboarding: React.FC = () => {
     history.replace('/login');
   };
 
+  // Go to next slide
+  const goNext = () => {
+    if (swiperRef.current) {
+      swiperRef.current.slideNext();
+    }
+  };
+
+  // Handle video autoplay
+  const handleSlideChange = (swiper: SwiperType) => {
+
+    // Stop all videos
+    document.querySelectorAll('video').forEach((v) => {
+      v.pause();
+      v.currentTime = 0;
+    });
+
+    // Play active video if exists
+    const activeSlide = swiper.slides[swiper.activeIndex];
+    const video = activeSlide.querySelector('video') as HTMLVideoElement;
+
+    if (video) {
+      video.play().catch(() => {
+        console.log('Autoplay blocked');
+      });
+    }
+  };
+
   return (
     <IonPage>
 
-      {/* Fullscreen Content */}
       <IonContent fullscreen scrollY={false}>
 
         <Swiper
           modules={[Pagination]}
           pagination={{ clickable: true }}
           className="onboard-swiper"
+
+          onSwiper={(swiper) => {
+            swiperRef.current = swiper;
+
+            setTimeout(() => {
+              handleSlideChange(swiper);
+            }, 300);
+          }}
+
+          onSlideChange={handleSlideChange}
         >
 
-          {/* Slide 1 */}
+          {/* Slide 1 - Image */}
           <SwiperSlide>
-            <div className="video-slide">
-              <video
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="onboard-video"
-              >
-                <source src="./intro1.mp4" type="video/mp4" />
-              </video>
+            <div className="image-slide">
+
+              <img
+                src="./intro1.png"
+                alt="Welcome"
+                className="onboard-image"
+              />
+
             </div>
           </SwiperSlide>
 
 
-          {/* Slide 2 */}
+          {/* Slide 2 - Video */}
           <SwiperSlide>
             <div className="video-slide">
+
               <video
-                autoPlay
-                loop
                 muted
                 playsInline
+                preload="auto"
                 className="onboard-video"
+                onEnded={goNext}
               >
                 <source src="./intro2.mp4" type="video/mp4" />
               </video>
+
             </div>
           </SwiperSlide>
 
 
-          {/* Slide 3 - Final */}
+          {/* Slide 3 - Final Image + Overlay */}
           <SwiperSlide>
-            <div className="final-slide">
+            <div
+              className="final-slide"
+              style={{
+                backgroundImage: `url('./intro3.png')`
+              }}
+            >
 
-              <h1>Welcome to CITN Institute</h1>
+              <div className="overlay">
 
-              <p>
-                Learn smarter, practice better, and achieve
-                your academic goals with expert guidance.
-              </p>
+                <h1>Welcome to CITN Institute</h1>
 
-              <IonButton
-                expand="block"
-                className="start-btn"
-                onClick={finishOnboarding}
-              >
-                Start Learning
-              </IonButton>
+                <p>
+                  Learn smarter, practice better, and achieve
+                  your academic goals with expert guidance.
+                </p>
+
+                <IonButton
+                  expand="block"
+                  className="start-btn"
+                  onClick={finishOnboarding}
+                >
+                  Start Learning
+                </IonButton>
+
+              </div>
 
             </div>
           </SwiperSlide>
@@ -96,17 +147,36 @@ const Onboarding: React.FC = () => {
       </IonContent>
 
 
-      {/* Inline Styles */}
+      {/* Styles */}
       <style>{`
 
-        /* Swiper Full Screen */
+        /* Swiper */
         .onboard-swiper {
           width: 100vw;
           height: 100vh;
         }
 
 
-        /* Video Slides */
+        /* Image Slide */
+        .image-slide {
+          width: 100vw;
+          height: 100vh;
+
+          display: flex;
+          justify-content: center;
+          align-items: center;
+
+          background: #000;
+        }
+
+        .onboard-image {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+
+        /* Video Slide */
         .video-slide {
           width: 100vw;
           height: 100vh;
@@ -118,8 +188,6 @@ const Onboarding: React.FC = () => {
           align-items: center;
         }
 
-
-        /* Video */
         .onboard-video {
           width: 100%;
           height: 100%;
@@ -132,8 +200,21 @@ const Onboarding: React.FC = () => {
           width: 100vw;
           height: 100vh;
 
-          background: linear-gradient(135deg, #ff9800, #ff5722);
-          color: white;
+          background-size: cover;
+          background-position: center;
+          background-repeat: no-repeat;
+
+          display: flex;
+          justify-content: center;
+          align-items: center;
+        }
+
+
+        /* Overlay Content */
+        .overlay {
+          width: 100%;
+          height: 100%;
+
 
           display: flex;
           flex-direction: column;
@@ -142,17 +223,19 @@ const Onboarding: React.FC = () => {
 
           text-align: center;
           padding: 28px;
+
+          color: white;
         }
 
 
-        .final-slide h1 {
+        .overlay h1 {
           font-size: 30px;
           font-weight: 700;
           margin-bottom: 14px;
         }
 
 
-        .final-slide p {
+        .overlay p {
           font-size: 16px;
           max-width: 320px;
           line-height: 1.5;
@@ -173,6 +256,27 @@ const Onboarding: React.FC = () => {
           letter-spacing: 0.5px;
           border-radius: 10px;
         }
+
+        /* Swiper Pagination Dots */
+
+.swiper-pagination {
+  bottom: 40px !important; /* Move up from bottom */
+}
+
+.swiper-pagination-bullet {
+  background: rgba(255, 255, 255, 0.6);
+  opacity: 1;
+  width: 8px;
+  height: 8px;
+  margin: 0 10px !important;
+}
+
+.swiper-pagination-bullet-active {
+  background: #ffffff;
+  width: 10px;
+  height: 10px;
+}
+
 
       `}</style>
 

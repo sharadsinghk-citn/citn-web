@@ -1,25 +1,40 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
+
   appId: 'in.citn.app',
   appName: 'CITN Institute',
+
   webDir: 'dist',
 
+
   server: {
-    cleartext: true, // allow http
-    allowNavigation: [
-      '192.168.29.27',
-      'citn.in'
-    ]
+    androidScheme: 'https',
+    cleartext: true,
+  allowNavigation: [
+    'citn.in',
+    'www.citn.in',
+    '*.citn.in'
+  ]
   },
 
   plugins: {
+
     SplashScreen: {
-      launchShowDuration: 1500,
-      fadeOutDuration: 500,
+
+      launchShowDuration: 1200,
+      fadeOutDuration: 400,
+
       showSpinner: false,
+
+      backgroundColor: '#ffffff',
+
+      splashFullScreen: true,
+      splashImmersive: true,
     },
+
   },
+
 };
 
 export default config;

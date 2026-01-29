@@ -11,6 +11,7 @@ import Startup from './pages/Startup';
 import Onboarding from './pages/Onboarding';
 import Login from './pages/Login';
 import Home from './pages/Home';
+import Offline from './pages/Offline';
 
 /* 🔴 VERY IMPORTANT: Ionic Core CSS */
 import '@ionic/react/css/core.css';
@@ -33,6 +34,7 @@ import './theme/variables.css';
 
 setupIonicReact();
 
+
 const App: React.FC = () => (
   <IonApp>
     <IonReactRouter>
@@ -42,7 +44,7 @@ const App: React.FC = () => (
         <Route exact path="/onboarding" component={Onboarding} />
         <Route exact path="/login" component={Login} />
         <Route exact path="/home" component={Home} />
-
+        <Route exact path="/offline" component={Offline} />
         <Route exact path="/">
           <Redirect to="/startup" />
         </Route>
