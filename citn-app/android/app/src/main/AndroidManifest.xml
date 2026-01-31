@@ -13,7 +13,6 @@
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme"
-
             android:launchMode="singleTask"
             android:exported="true">
             <intent-filter>
