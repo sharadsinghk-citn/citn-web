@@ -7,6 +7,7 @@ import { Menu } from "lucide-react";
 
 import Sidebar from "@/components/admin/Sidebar";
 import MobileDrawer from "@/components/admin/MobileDrawer";
+import MobileNavbar from "@/components/admin/MobileNavbar";
 
 export default function AdminLayout({
   children,
@@ -87,34 +88,27 @@ export default function AdminLayout({
       </header>
 
 
-      {/* ===============================
-          Desktop Sidebar
-      =============================== */}
-      <div className="hidden lg:block fixed top-16 left-0 h-[calc(100vh-4rem)] w-64 bg-white border-r z-20">
-        <Sidebar />
-      </div>
-
-
-      {/* ===============================
-          Mobile Drawer
-      =============================== */}
-      <MobileDrawer
-        isOpen={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-      />
-
-
-      {/* ===============================
-          Main Content
-      =============================== */}
-      <main className="pt-16 lg:pl-64 min-h-screen">
-
-        <div className="p-4 sm:p-6">
-          {children}
-        </div>
-
-      </main>
-
+       {/* Desktop Sidebar */}
+    <div className="hidden lg:block fixed top-16 left-0 h-[calc(100vh-4rem)] w-64 bg-white border-r z-20">
+      <Sidebar />
     </div>
+
+
+    {/* Main Content */}
+    <main className="pt-16 pb-16 lg:pl-64 min-h-screen">
+      <div className="p-4 sm:p-6">
+        {children}
+      </div>
+    </main>
+
+    {/* ✅ Mobile Bottom Navbar */}
+    <MobileNavbar onOpenMenu={() => setIsDrawerOpen(true)} />
+    {/* Mobile Drawer */}
+    <MobileDrawer
+      isOpen={isDrawerOpen}
+      onClose={() => setIsDrawerOpen(false)}
+    />
+
+  </div>
   );
 }
