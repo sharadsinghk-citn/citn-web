@@ -141,36 +141,80 @@ const marks = await pool.request()
     res.status(500).json({ message: err.message });
   }
 };
-
-
 exports.getStudentMarks = async (req, res) => {
   try {
     const pool = await connectDB();
-    const { id } = req.params;
+    const studentId = req.user.StudentId;
 
     const result = await pool.request()
-      .input("id", id)
+      .input("id", studentId)
       .query(`
-        SELECT 
+
+        SELECT
+
+          smd.MarksId,
+          smd.StudentId,
+          smd.CourseId,
+          smd.ExamId,
+
           mc.CourseName,
           me.ExamName,
-          'Theory' as Type,
-          100 as TotalMarks,
-          smd.TheoryObtainMarks as ObtainedMarks,
+
+          /* ===== OBTAINED ===== */
+          smd.TheoryObtainMarks,
+          smd.PracticaObtainMarks,
+          smd.AssignmentObtainMarks,
+          smd.VivaObtainMarks,
+
+          /* ===== MAX (Fallback) ===== */
+          ISNULL(smd.TheoryMaxMarks, me.TheoryMaxMarks)       AS TheoryMaxMarks,
+          ISNULL(smd.PracticalMaxMarks, me.PracticalMaxMarks) AS PracticalMaxMarks,
+          ISNULL(smd.AssignmentMaxMarks, me.AssignmentMaxMarks) AS AssignmentMaxMarks,
+          ISNULL(smd.VivaMaxMarks, me.VivaMaxMarks)           AS VivaMaxMarks,
+
+          ISNULL(
+            smd.MaximumMarks,
+            ISNULL(me.TheoryMaxMarks,0) +
+            ISNULL(me.PracticalMaxMarks,0) +
+            ISNULL(me.AssignmentMaxMarks,0) +
+            ISNULL(me.VivaMaxMarks,0)
+          ) AS MaximumMarks,
+
+          /* ===== RESULT ===== */
           smd.Percentage,
-          smd.Grade
-        FROM StudentMarksDetail smd
-        JOIN MasterCourse mc ON mc.CourseId=smd.CourseId
-        JOIN MasterExam me ON me.ExamId=smd.ExamId
-        WHERE smd.StudentId=@id
+          smd.Grade,
+
+          /* ===== META ===== */
+          smd.ExamDate,
+          smd.CheckedBy
+
+        FROM dbo.StudentMarksDetail smd
+
+        INNER JOIN dbo.MasterCourse mc
+          ON mc.CourseId = smd.CourseId
+
+        INNER JOIN dbo.MasterExam me
+          ON me.ExamId = smd.ExamId
+
+        WHERE smd.StudentId = @id
+
         ORDER BY smd.ExamDate DESC
       `);
 
     res.json(result.recordset);
+
   } catch (err) {
-    res.status(500).json({ message: err.message });
+
+    console.error("Get Student Marks Error:", err);
+
+    res.status(500).json({
+      message: "Failed to fetch marks",
+      error: err.message,
+    });
   }
 };
+
+
 
 
 exports.getStudentCourseAssignments = async (req, res) => {

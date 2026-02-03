@@ -88,15 +88,27 @@ interface FeeRecord {
 
 interface MarkRecord {
   MarksId: number;
+
   CourseName: string;
   ExamName: string;
-  Type: string;
-  TotalMarks: number;
-  ObtainedMarks: number;
+
+  TheoryObtainMarks: number;
+  PracticaObtainMarks: number;
+  AssignmentObtainMarks: number;
+  VivaObtainMarks: number;
+
+  TheoryMaxMarks: number;
+  PracticalMaxMarks: number;
+  AssignmentMaxMarks: number;
+  VivaMaxMarks: number;
+
+  MaximumMarks: number;
+
   Percentage: number;
   Grade: string;
   ExamDate: string;
 }
+
 
 interface Course {
   CourseId: number;
@@ -1225,18 +1237,50 @@ function MarksTab({ markHistory, formatDate }: any) {
 
                 <h3 className="text-xl font-bold text-gray-900 mb-2">{mark.ExamName}</h3>
                 <p className="text-sm text-gray-600 mb-4">{mark.CourseName} • {formatDate(mark.ExamDate)}</p>
-{/*
-                <div className="grid grid-cols-2 gap-4 mb-6">
-                  <div className="text-center p-3 rounded-lg bg-gray-50">
-                    <div className="text-sm text-gray-600">Obtained</div>
-                    <div className="text-2xl font-bold text-gray-900">{mark.ObtainedMarks}</div>
-                  </div>
-                  <div className="text-center p-3 rounded-lg bg-gray-50">
-                    <div className="text-sm text-gray-600">Total</div>
-                    <div className="text-2xl font-bold text-gray-900">{mark.TotalMarks}</div>
-                  </div> 
-                </div>
-                  */}
+<div className="grid grid-cols-2 gap-4 mb-6">
+
+  <div className="p-3 rounded-lg bg-gray-50 text-center">
+    <div className="text-sm text-gray-600">Theory</div>
+    <div className="font-bold">
+      {mark.TheoryObtainMarks} / {mark.TheoryMaxMarks}
+    </div>
+  </div>
+
+  <div className="p-3 rounded-lg bg-gray-50 text-center">
+    <div className="text-sm text-gray-600">Practical</div>
+    <div className="font-bold">
+      {mark.PracticaObtainMarks} / {mark.PracticalMaxMarks}
+    </div>
+  </div>
+
+  <div className="p-3 rounded-lg bg-gray-50 text-center">
+    <div className="text-sm text-gray-600">Assignment</div>
+    <div className="font-bold">
+      {mark.AssignmentObtainMarks} / {mark.AssignmentMaxMarks}
+    </div>
+  </div>
+
+  <div className="p-3 rounded-lg bg-gray-50 text-center">
+    <div className="text-sm text-gray-600">Viva</div>
+    <div className="font-bold">
+      {mark.VivaObtainMarks} / {mark.VivaMaxMarks}
+    </div>
+  </div>
+
+</div>
+
+<div className="text-center mb-4">
+  <p className="text-sm text-gray-600">Total</p>
+  <p className="text-xl font-bold text-gray-900">
+    {(mark.TheoryObtainMarks || 0)
+    + (mark.PracticaObtainMarks || 0)
+    + (mark.AssignmentObtainMarks || 0)
+    + (mark.VivaObtainMarks || 0)}
+    {" / "}
+    {mark.MaximumMarks}
+  </p>
+</div>
+
 
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">

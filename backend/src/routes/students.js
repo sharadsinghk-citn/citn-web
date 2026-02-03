@@ -4,7 +4,7 @@ const auth = require("../middleware/auth");
 const roleCheck = require("../middleware/roleCheck");
 const admin = require("../controllers/adminController");
 const student = require("../controllers/studentController");
-const fees = require("../controllers/feescontroller");
+const fees = require("../controllers/feesController");
 const multer = require("multer");
 const { connectDB } = require("../config/db");
 
@@ -41,48 +41,12 @@ router.get(
   student.getStudentStats
 );
 
-// 📝 Student marks (self) — SAFE ROUTE
 router.get(
   "/my/marks",
   roleCheck("student"),
-  async (req, res) => {
-    try {
-      const pool = await connectDB();
-      const studentId = req.user.StudentId;
-
-      const result = await pool.request()
-        .input("id", studentId)
-        .query(`
-          SELECT 
-            smd.MarksId,
-            smd.ExamId,
-            me.ExamName,
-            smd.CourseId,
-            mc.CourseName,
-            smd.TheoryObtainMarks,
-            smd.PracticaObtainMarks,
-            smd.AssignmentObtainMarks,
-            smd.VivaObtainMarks,
-            TRY_CAST(smd.Percentage AS FLOAT) AS Percentage,
-            smd.Grade,
-            smd.ExamDate,
-            smd.CheckedBy
-          FROM dbo.StudentMarksDetail smd
-          LEFT JOIN dbo.MasterExam me ON me.ExamId = smd.ExamId
-          LEFT JOIN dbo.MasterCourse mc ON mc.CourseId = smd.CourseId
-          WHERE smd.StudentId = @id
-          ORDER BY smd.ExamDate DESC
-        `);
-
-      res.json(result.recordset);
-    } catch (err) {
-      res.status(500).json({
-        message: "Failed to fetch student marks",
-        error: err.message
-      });
-    }
-  }
+  student.getStudentMarks
 );
+
 
 /* ======================================================
    STUDENT COURSE PREVIEW ROUTES (SELF)

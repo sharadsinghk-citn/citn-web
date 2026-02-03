@@ -152,106 +152,299 @@ exports.getCourseResources = async (req, res) => {
   }
 };
 
-
-
-// in teacherController.js
+// ================= UPSERT MARKS (WITH MASTER EXAM MAX MARKS) =================
 exports.upsertMarks = async (req, res) => {
-
-  console.log("HEADERS:", req.headers);
-  console.log("BODY:", req.body);
-
   try {
     const { studentId, courseId, examId } = req.params;
-    const { theory, practical, assignment, viva, percentage, grade } = req.body;
 
-    const teacherId = req.user.EmployeeId; // 👈 from JWT
+    /* ================= GET INPUT ================= */
+
+    let {
+      theory = 0,
+      practical = 0,
+      assignment = 0,
+      viva = 0,
+    } = req.body;
+
+    theory = Number(theory) || 0;
+    practical = Number(practical) || 0;
+    assignment = Number(assignment) || 0;
+    viva = Number(viva) || 0;
+
+    const teacherId = req.user.EmployeeId;
+
     const pool = await connectDB();
 
-    /* 1️⃣ Fetch Teacher Name */
-    const teacherResult = await pool.request()
+    /* ================= FETCH TEACHER ================= */
+
+    const teacherRes = await pool.request()
       .input("eid", teacherId)
       .query(`
-        SELECT 
-      EmployeeName AS TeacherName
+        SELECT EmployeeName
         FROM dbo.EmployeeRegistration
         WHERE EmployeeId = @eid
       `);
 
-    if (!teacherResult.recordset.length) {
-      return res.status(404).json({ message: "Teacher not found" });
+    if (!teacherRes.recordset.length) {
+      return res.status(404).json({
+        message: "Teacher not found"
+      });
     }
 
-    const checkedBy = teacherResult.recordset[0].TeacherName;
+    const checkedBy = teacherRes.recordset[0].EmployeeName;
 
-    /* 2️⃣ UPSERT Marks */
-    await pool.request()
-      .input("StudentId", studentId)
-      .input("CourseId", courseId)
+    /* ================= FETCH MASTER EXAM (NO ACTIVE FILTER) ================= */
+
+    const examRes = await pool.request()
       .input("ExamId", examId)
-      .input("Theory", theory || 0)
-      .input("Practical", practical || 0)
-      .input("Assignment", assignment || 0)
-      .input("Viva", viva || 0)
-      .input("Percentage", percentage || "0")
-      .input("Grade", grade || null)
-      .input("CheckedBy", checkedBy)
-      .input("TeacherId", teacherId)
       .query(`
-       DECLARE @Now DATETIME = GETDATE();
-
-IF EXISTS (
-  SELECT 1 FROM dbo.StudentMarksDetail 
-  WHERE StudentId=@StudentId 
-    AND CourseId=@CourseId 
-    AND ExamId=@ExamId
-)
-BEGIN
-  UPDATE dbo.StudentMarksDetail
-  SET 
-    TheoryObtainMarks      = @Theory,
-    PracticaObtainMarks    = @Practical,
-    AssignmentObtainMarks  = @Assignment,
-    VivaObtainMarks        = @Viva,
-    Percentage             = @Percentage,
-    Grade                  = @Grade,
-    CheckedBy              = @CheckedBy,
-    ExamDate               = @Now,
-    UpdatedBy              = @TeacherId,
-    UpdatedOn              = @Now
-  WHERE StudentId=@StudentId 
-    AND CourseId=@CourseId 
-    AND ExamId=@ExamId;
-END
-ELSE
-BEGIN
-  INSERT INTO dbo.StudentMarksDetail (
-    StudentId, CourseId, ExamId,
-    TheoryObtainMarks, PracticaObtainMarks,
-    AssignmentObtainMarks, VivaObtainMarks,
-    Percentage, Grade, CheckedBy,
-    ExamDate,
-    CreatedBy, CreatedOn,
-    Active
-  )
-  VALUES (
-    @StudentId, @CourseId, @ExamId,
-    @Theory, @Practical, @Assignment, @Viva,
-    @Percentage, @Grade, @CheckedBy,
-    @Now,
-    @TeacherId, @Now,
-    1
-  );
-END
-
+        SELECT
+          TheoryMaxMarks,
+          PracticalMaxMarks,
+          AssignmentMaxMarks,
+          VivaMaxMarks,
+          CourseId
+        FROM dbo.MasterExam
+        WHERE ExamId = @ExamId
       `);
 
-    res.json({
-      message: "Marks saved/updated successfully",
-      checkedBy
+    if (!examRes.recordset.length) {
+      return res.status(404).json({
+        message: "Master exam not found"
+      });
+    }
+
+    const exam = examRes.recordset[0];
+
+    /* ================= MAX MARKS ================= */
+
+    const theoryMax     = Number(exam.TheoryMaxMarks) || 0;
+    const practicalMax  = Number(exam.PracticalMaxMarks) || 0;
+    const assignmentMax = Number(exam.AssignmentMaxMarks) || 0;
+    const vivaMax       = Number(exam.VivaMaxMarks) || 0;
+
+    const maximumMarks =
+      theoryMax +
+      practicalMax +
+      assignmentMax +
+      vivaMax;
+
+    if (maximumMarks <= 0) {
+      return res.status(400).json({
+        message: "Maximum marks not configured in MasterExam"
+      });
+    }
+
+    /* ================= VALIDATE ================= */
+
+    if (
+      theory > theoryMax ||
+      practical > practicalMax ||
+      assignment > assignmentMax ||
+      viva > vivaMax
+    ) {
+      return res.status(400).json({
+        message: "Obtained marks cannot exceed maximum marks"
+      });
+    }
+
+    /* ================= CALCULATE ================= */
+
+    const obtained =
+      theory +
+      practical +
+      assignment +
+      viva;
+
+    const percentage =
+      (obtained * 100) / maximumMarks;
+
+    const percentageStr =
+      percentage.toFixed(2);
+
+    /* ================= FIND GRADE (NO ACTIVE FILTER) ================= */
+
+    let gradeName = null;
+
+    // Course specific grade
+    const gradeRes = await pool.request()
+      .input("CourseId", exam.CourseId || courseId)
+      .input("Perc", percentage)
+      .query(`
+        SELECT TOP 1 GradeName
+        FROM dbo.MasterGrade
+        WHERE
+          (CourseId = @CourseId OR CourseId IS NULL)
+          AND @Perc BETWEEN GradeFrom AND GradeTo
+        ORDER BY GradeFrom DESC
+      `);
+
+    if (gradeRes.recordset.length) {
+      gradeName = gradeRes.recordset[0].GradeName;
+    }
+
+    /* ================= UPSERT ================= */
+
+    await pool.request()
+
+      // Keys
+      .input("StudentId", studentId)
+      .input("CourseId", exam.CourseId || courseId)
+      .input("ExamId", examId)
+
+      // Obtained
+      .input("Theory", theory)
+      .input("Practical", practical)
+      .input("Assignment", assignment)
+      .input("Viva", viva)
+
+      // Max
+      .input("TheoryMax", theoryMax)
+      .input("PracticalMax", practicalMax)
+      .input("AssignmentMax", assignmentMax)
+      .input("VivaMax", vivaMax)
+      .input("MaxTotal", maximumMarks)
+
+      // Result
+      .input("Percentage", percentageStr)
+      .input("Grade", gradeName)
+
+      // Meta
+      .input("CheckedBy", checkedBy)
+      .input("TeacherId", teacherId)
+
+      .query(`
+
+        DECLARE @Now DATETIME = GETDATE();
+
+        IF EXISTS (
+          SELECT 1
+          FROM dbo.StudentMarksDetail
+          WHERE
+            StudentId=@StudentId
+            AND CourseId=@CourseId
+            AND ExamId=@ExamId
+        )
+
+        BEGIN
+
+          UPDATE dbo.StudentMarksDetail
+          SET
+
+            -- Obtained
+            TheoryObtainMarks     = @Theory,
+            PracticaObtainMarks   = @Practical,
+            AssignmentObtainMarks = @Assignment,
+            VivaObtainMarks       = @Viva,
+
+            -- Max
+            TheoryMaxMarks     = @TheoryMax,
+            PracticalMaxMarks  = @PracticalMax,
+            AssignmentMaxMarks = @AssignmentMax,
+            VivaMaxMarks       = @VivaMax,
+            MaximumMarks       = @MaxTotal,
+
+            -- Result
+            Percentage = @Percentage,
+            Grade      = @Grade,
+
+            -- Meta
+            CheckedBy  = @CheckedBy,
+            ExamDate   = @Now,
+            UpdatedBy = @TeacherId,
+            UpdatedOn = @Now
+
+          WHERE
+            StudentId=@StudentId
+            AND CourseId=@CourseId
+            AND ExamId=@ExamId;
+
+        END
+
+        ELSE
+        BEGIN
+
+          INSERT INTO dbo.StudentMarksDetail (
+
+            StudentId,
+            CourseId,
+            ExamId,
+
+            TheoryObtainMarks,
+            PracticaObtainMarks,
+            AssignmentObtainMarks,
+            VivaObtainMarks,
+
+            TheoryMaxMarks,
+            PracticalMaxMarks,
+            AssignmentMaxMarks,
+            VivaMaxMarks,
+            MaximumMarks,
+
+            Percentage,
+            Grade,
+
+            CheckedBy,
+            ExamDate,
+
+            CreatedBy,
+            CreatedOn,
+            Active
+
+          )
+          VALUES (
+
+            @StudentId,
+            @CourseId,
+            @ExamId,
+
+            @Theory,
+            @Practical,
+            @Assignment,
+            @Viva,
+
+            @TheoryMax,
+            @PracticalMax,
+            @AssignmentMax,
+            @VivaMax,
+            @MaxTotal,
+
+            @Percentage,
+            @Grade,
+
+            @CheckedBy,
+            @Now,
+
+            @TeacherId,
+            @Now,
+            1
+
+          );
+
+        END
+      `);
+
+    /* ================= RESPONSE ================= */
+
+    return res.json({
+      success: true,
+      message: "Marks saved successfully",
+      obtained,
+      maximumMarks,
+      percentage: percentageStr,
+      grade: gradeName,
+      checkedBy,
     });
+
   } catch (err) {
+
     console.error("Upsert Marks Error:", err);
-    res.status(500).json({ message: err.message });
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to save marks",
+      error: err.message,
+    });
   }
 };
 
