@@ -26,6 +26,8 @@ router.get(
   "/marks/student/:studentId/course/:courseId/exam/:examId",
   teacher.getStudentMarks
 );
+router.get("/marks/all", teacher.getAllMarks);
+
 
 
 router.get(

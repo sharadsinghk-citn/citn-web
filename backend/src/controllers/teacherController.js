@@ -448,6 +448,67 @@ exports.upsertMarks = async (req, res) => {
   }
 };
 
+// ================= GET ALL MARKS (TEACHER) =================
+exports.getAllMarks = async (req, res) => {
+  try {
+    const teacherId = req.user.EmployeeId;
+    const pool = await connectDB();
+
+    const result = await pool.request()
+      .input("tid", teacherId)
+      .query(`
+        SELECT
+          smd.MarksId,
+          smd.StudentId,
+          smd.CourseId,
+          smd.ExamId,
+
+          CONCAT(s.StudentFirstName,' ',s.StudentLastName) AS StudentName,
+          mc.CourseName,
+          me.ExamName,
+
+          smd.TheoryObtainMarks,
+          smd.PracticaObtainMarks,
+          smd.AssignmentObtainMarks,
+          smd.VivaObtainMarks,
+
+          TRY_CAST(smd.Percentage AS FLOAT) AS Percentage,
+          smd.Grade,
+          smd.ExamDate,
+          smd.CheckedBy
+
+        FROM dbo.StudentMarksDetail smd
+
+        JOIN dbo.StudentRegistration s 
+          ON s.StudentId = smd.StudentId
+
+        JOIN dbo.MasterCourse mc 
+          ON mc.CourseId = smd.CourseId
+
+        JOIN dbo.MasterExam me 
+          ON me.ExamId = smd.ExamId
+
+        JOIN dbo.FacultyCourseMap fcm
+          ON fcm.CourseId = smd.CourseId
+
+        WHERE fcm.EmployeeId = @tid
+
+        ORDER BY smd.ExamDate DESC
+      `);
+
+    res.json(result.recordset);
+
+  } catch (err) {
+    console.error("Get All Marks Error:", err);
+
+    res.status(500).json({
+      message: "Failed to fetch marks",
+      error: err.message
+    });
+  }
+};
+
+
 // Fetch existing marks (Teacher)
 exports.getStudentMarks = async (req, res) => {
   try {
