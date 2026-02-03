@@ -1,7 +1,7 @@
 const express = require("express");
 const auth = require("../middleware/auth");
 const roleCheck = require("../middleware/roleCheck");
-const fees = require("../controllers/feescontroller");
+const fees = require("../controllers/feesController");
 const receipt = require("../controllers/reciptController")
 const router = express.Router();
 
@@ -23,5 +23,6 @@ router.get('/earnings/:period', roleCheck('admin'), fees.getEarningsByPeriod);
 router.delete("/:id", roleCheck("admin"), fees.deleteFeePayment);
 router.get("/years", roleCheck("admin"), fees.getFeeYears);
 router.get("/receipt/:id", receipt.generateReceiptPDF);
+router.put("/:id", roleCheck("admin"), fees.updateFeePayment);
 
 module.exports = router;

@@ -19,6 +19,9 @@ import {
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { a } from "framer-motion/client";
+import EditFeeModal from "@/components/admin/EditFeeModal";
+import { Edit } from "lucide-react";
+
 
 export default function FeesPage() {
   const router = useRouter();
@@ -39,6 +42,7 @@ export default function FeesPage() {
     period: "all",
     month: "all",
   });
+  const [editPayment, setEditPayment] = useState<any | null>(null);
   const [availableYears, setAvailableYears] = useState<string[]>([]);
   const [selectedPayment, setSelectedPayment] = useState<any | null>(null);
   const [selectedStudentDetails, setSelectedStudentDetails] = useState<{
@@ -95,10 +99,14 @@ export default function FeesPage() {
 
       // Process fees data
       const feesData = auditData.paymentHistory || [];
-      setFees(feesData.map((fee: any) => ({
-        ...fee,
-        NetAmount: (fee.CourseFees || 0) - (fee.Discount || 0),
-      })));
+setFees(
+  feesData.map((fee: any, index: number) => ({
+    ...fee,
+    _rowId: `${fee.StudentCourseFeesId}-${index}`, // unique key
+    NetAmount: (fee.CourseFees || 0) - (fee.Discount || 0),
+  }))
+);
+
 
       // Calculate stats
       const totalEarnings = auditData.summary?.totalEarnings || 0;
@@ -205,21 +213,27 @@ export default function FeesPage() {
 
   /* ================= TABLE COLUMNS ================= */
   const columns = [
-    { header: "Receipt No", accessor: "StudentCourseFeesId" },
+{ header: "Receipt No", accessor: "_rowId", hidden: true },
     { 
       header: "Student", 
       accessor: "StudentName",
-      cell: (value: string, row: any) => (
-        <button
-          onClick={() => setSelectedStudentDetails({
-            studentId: row.StudentId,
-            studentName: row.StudentName
-          })}
-          className="text-blue-600 hover:text-blue-800 hover:underline"
-        >
-          {value}
-        </button>
-      )
+cell: (value: string, row: any) => (
+  <button
+    onClick={() =>
+      setSelectedStudentDetails({
+        studentId: row.StudentId,
+        studentName: row.StudentName,
+      })
+    }
+    className="text-left text-blue-600 hover:text-blue-800 hover:underline"
+  >
+    <div className="font-medium">{value}</div>
+
+    <div className="text-xs text-gray-500">
+      Reg: {row.RegistrationNumber || "N/A"}
+    </div>
+  </button>
+)
     },
     { header: "Course", accessor: "CourseName" },
     {
@@ -257,6 +271,14 @@ export default function FeesPage() {
           >
             <Eye size={14} />
           </button>
+          <button
+  onClick={() => setEditPayment(row)}
+  className="p-1.5 text-yellow-600 hover:bg-yellow-50 rounded"
+  title="Edit"
+>
+  <Edit size={14} />
+</button>
+
           <button
             onClick={() => window.open(`/api/fees/receipt/${id}`, "_blank")}
             className="p-1.5 text-green-600 hover:bg-green-50 rounded"
@@ -479,6 +501,10 @@ export default function FeesPage() {
               <div>
                 <p className="text-gray-500">Student</p>
                 <p className="font-medium">{selectedPayment.StudentName}</p>
+<p className="text-xs text-gray-500">
+  Reg: {selectedPayment.RegistrationNumber || "N/A"}
+</p>
+
               </div>
               <div>
                 <p className="text-gray-500">Course</p>
@@ -551,6 +577,14 @@ export default function FeesPage() {
           onClose={() => setSelectedStudentDetails(null)}
         />
       )}
+      {/* Edit Payment Modal */}
+{editPayment && (
+  <EditFeeModal
+    payment={editPayment}
+    onClose={() => setEditPayment(null)}
+    onUpdated={fetchFeesAndStats}
+  />
+)}
     </div>
   );
 }

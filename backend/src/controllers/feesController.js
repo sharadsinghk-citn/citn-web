@@ -186,6 +186,97 @@ exports.addFeePayment = async (req, res) => {
   }
 };
 
+/// Update fee payment (Admin only)
+exports.updateFeePayment = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    let {
+      CourseFees,
+      Discount,
+      ModeofPayment,
+      ChequeNo,
+      RecievedBy,
+      ReceivedDate,
+    } = req.body;
+
+    /* ================= SANITIZE ================= */
+
+    CourseFees = parseFloat(CourseFees);
+    Discount = parseFloat(Discount);
+
+    if (isNaN(CourseFees)) CourseFees = 0;
+    if (isNaN(Discount)) Discount = 0;
+
+    ModeofPayment = ModeofPayment || "Cash";
+    RecievedBy = RecievedBy || "";
+    ChequeNo = ChequeNo || null;
+
+    let finalDate = ReceivedDate
+      ? new Date(ReceivedDate)
+      : new Date();
+
+    if (isNaN(finalDate.getTime())) {
+      finalDate = new Date();
+    }
+
+    const pool = await connectDB();
+
+    /* ================= GET OLD INSTALLMENT ================= */
+
+    const check = await pool.request()
+      .input("id", id)
+      .query(`
+        SELECT InstallmentNo
+        FROM StudentCourseFees
+        WHERE StudentCourseFeesId = @id
+      `);
+
+    if (!check.recordset.length) {
+      return res.status(404).json({ message: "Payment not found" });
+    }
+
+    const oldInstallmentNo = check.recordset[0].InstallmentNo;
+
+    /* ================= UPDATE ================= */
+
+    await pool.request()
+      .input("id", id)
+      .input("fee", CourseFees)
+      .input("disc", Discount)
+      .input("mode", ModeofPayment)
+      .input("cheque", ChequeNo)
+      .input("by", RecievedBy)
+      .input("inst", oldInstallmentNo) // 🔒 LOCKED
+      .input("date", finalDate)
+      .query(`
+        UPDATE StudentCourseFees SET
+          CourseFees = @fee,
+          Discount = @disc,
+          ModeofPayment = @mode,
+          ChequeNo = @cheque,
+          RecievedBy = @by,
+          InstallmentNo = @inst,
+          ReceivedDate = @date
+        WHERE StudentCourseFeesId = @id
+      `);
+
+    res.json({
+      success: true,
+      message: "Payment updated successfully",
+    });
+
+  } catch (err) {
+    console.error("Update fee error:", err);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to update payment",
+      error: err.message,
+    });
+  }
+};
+
 // Fee status check karna (Admin + Student)
 exports.checkFeeStatus = async (req, res) => {
   try {
