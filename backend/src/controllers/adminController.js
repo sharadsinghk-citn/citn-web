@@ -927,7 +927,7 @@ exports.addEmployee = async (req, res) => {
     /* ================= TEACHER LOGIN ================= */
 
     if (EmployeeTypeId == 2) {
-      const username = `${EmployeeName.toLowerCase().replace(/\s+/g, "")}@citn.com`;
+      const username = `${EmployeeName.toLowerCase().replace(/\s+/g, "")}@citn.in`;
       const defaultPass = "Teacher@123";
       const hashed = await bcrypt.hash(defaultPass, 10);
 

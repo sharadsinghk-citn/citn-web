@@ -10,27 +10,63 @@ require("dotenv").config();
 const path = require("path");
 const app = express();
 
+/* ---------------- MIDDLEWARE ---------------- */
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+/**
+ * ✅ CORS CONFIG
+ * Allows:
+ *  - citn.in
+ *  - www.citn.in
+ *  - app.citn.in
+ *  - any *.citn.in
+ *  - localhost + LAN for development
+ */
+const allowedOrigins = [
+  /^https?:\/\/(.*\.)?citn\.in$/,     // citn.in & all subdomains
+  /^http:\/\/localhost:\d+$/,         // localhost any port
+  /^http:\/\/127\.0\.0\.1:\d+$/,       // loopback
+  /^http:\/\/192\.168\.\d+\.\d+:\d+$/  // LAN
+];
+
 app.use(
   cors({
-    origin: [
-      "http://localhost:3000",
-      "http://127.0.0.1:3000",
-      "http://192.168.29.27:3000",
-    ],
-    credentials: true,
+    origin: function (origin, callback) {
+      // allow server-to-server, postman, curl
+      if (!origin) return callback(null, true);
+
+      const isAllowed = allowedOrigins.some((regex) =>
+        regex.test(origin)
+      );
+
+      if (isAllowed) {
+        callback(null, true);
+      } else {
+        callback(new Error("❌ CORS blocked for origin: " + origin));
+      }
+    },
+    credentials: true
   })
 );
 
 app.use(cookieParser());
 
+/* ---------------- DB CONNECT ---------------- */
+
 (async () => {
-  await connectDB();
+  try {
+    await connectDB();
+    console.log("✅ Database connected");
+  } catch (err) {
+    console.error("❌ DB connection failed:", err.message);
+    process.exit(1);
+  }
 })();
 
-// Routes
+/* ---------------- ROUTES ---------------- */
+
 app.use("/api/enrollments", require("./routes/enrollment"));
 app.use("/api/auth", authRoutes);
 app.use("/api/public", require("./routes/publicRoutes"));
@@ -40,7 +76,8 @@ app.use("/api/fees", require("./routes/fees"));
 app.use("/api/students", require("./routes/students"));
 app.use("/api/teacher", require("./routes/teacher"));
 
-// Static serving (LAN enabled)
+/* ---------------- STATIC FILES ---------------- */
+
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.use("/images", express.static(path.join(__dirname, "images")));
 app.use(
@@ -48,8 +85,10 @@ app.use(
   express.static(path.join(__dirname, "certificates/generated"))
 );
 
-console.log("Images served from:", path.join(__dirname, "images"));
+/* ---------------- SERVER ---------------- */
 
-app.listen(5000, "0.0.0.0", () => {
-  console.log("✅ Server running on http://0.0.0.0:5000");
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`✅ Server running on http://0.0.0.0:${PORT}`);
 });
