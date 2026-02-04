@@ -91,21 +91,39 @@ export default function LoginPage() {
         return;
       }
 
-      login(data.token);
+      // Save token in web context
+login(data.token);
 
-      switch (data.role) {
-        case "admin":
-          router.replace("/admin/dashboard");
-          break;
-        case "teacher":
-          router.replace("/teacher/dashboard");
-          break;
-        case "student":
-          router.replace("/student/dashboard");
-          break;
-        default:
-          router.replace("/");
-      }
+// 🚀 If opened inside App
+const isApp =
+  window.localStorage.getItem("citn_app_mode") === "true" ||
+  window.location.search.includes("app=true");
+
+if (isApp) {
+
+  window.location.href =
+    `citnapp://login?token=${data.token}&role=${data.role}`;
+
+  return; // ⛔ stop normal routing
+}
+
+// 🌐 Normal Web Routing
+switch (data.role) {
+  case "admin":
+    router.replace("/admin/dashboard");
+    break;
+
+  case "teacher":
+    router.replace("/teacher/dashboard");
+    break;
+
+  case "student":
+    router.replace("/student/dashboard");
+    break;
+
+  default:
+    router.replace("/");
+}
 
     } catch {
       setError("Unable to reach server. Please try again later.");
