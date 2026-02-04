@@ -91,21 +91,25 @@ export default function LoginPage() {
         return;
       }
 
-      // Save token in web context
+ // Save token in web context
 login(data.token);
 
-// 🚀 If opened inside App
+// 🚀 Detect App Mode
 const isApp =
   window.localStorage.getItem("citn_app_mode") === "true" ||
   window.location.search.includes("app=true");
 
 if (isApp) {
 
-  window.location.href =
-    `citnapp://login?token=${data.token}&role=${data.role}`;
+  // ✅ HTTPS Deep Link (Reliable)
+  const url =
+    `https://app.citn.in/applogin?token=${data.token}&role=${data.role}`;
 
-  return; // ⛔ stop normal routing
+  window.location.replace(url);
+
+  return;
 }
+
 
 // 🌐 Normal Web Routing
 switch (data.role) {
