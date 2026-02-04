@@ -91,27 +91,10 @@ export default function LoginPage() {
         return;
       }
 
- // Save token in web context
+// Save token in web context
 login(data.token);
 
-// 🚀 Detect App Mode
-const isApp =
-  window.localStorage.getItem("citn_app_mode") === "true" ||
-  window.location.search.includes("app=true");
-
-if (isApp) {
-
-  // ✅ HTTPS Deep Link (Reliable)
-  const url =
-    `https://app.citn.in/applogin?token=${data.token}&role=${data.role}`;
-
-  window.location.replace(url);
-
-  return;
-}
-
-
-// 🌐 Normal Web Routing
+// 🌐 Normal Web Routing (Same for Web + App)
 switch (data.role) {
   case "admin":
     router.replace("/admin/dashboard");
@@ -128,6 +111,7 @@ switch (data.role) {
   default:
     router.replace("/");
 }
+
 
     } catch {
       setError("Unable to reach server. Please try again later.");
