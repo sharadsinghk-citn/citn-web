@@ -129,7 +129,7 @@ switch (data.role) {
   return (
     <div className="min-h-screen w-full flex items-center justify-center mt-9 bg-gradient-to-br from-neutral-50 via-white to-amber-50 px-4">
 
-      {/* ================= APP DOWNLOAD POPUP ================= */}
+      {/* ================= APP DOWNLOAD POPUP ================= 
       {showAppPopup && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-4">
 
@@ -180,7 +180,7 @@ switch (data.role) {
           </motion.div>
 
         </div>
-      )}
+      )} */}
       {/* ======================================================= */}
 
 
