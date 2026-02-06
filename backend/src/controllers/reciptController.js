@@ -372,7 +372,7 @@ exports.generateFullHistoryReceiptPDF = async (req, res) => {
 
     doc.font("Helvetica").fontSize(9)
       .text(`Total Installments: ${payments.length}`, 315, y + 25)
-      .text(`Total Paid: ₹ ${totalPaid.toLocaleString("en-IN")}`, 315, y + 45)
+      .text(`Total Paid: ${totalPaid.toLocaleString("en-IN")}`, 315, y + 45)
       .text(`Generated On: ${new Date().toLocaleDateString("en-IN")}`, 315, y + 65);
 
     y += boxH + 25;
