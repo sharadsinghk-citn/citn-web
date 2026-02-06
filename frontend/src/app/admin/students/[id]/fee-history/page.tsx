@@ -119,7 +119,7 @@ export default function FeeHistoryPage() {
           <ArrowLeft />
         </button>
 <div className="flex justify-between items-center">
-  <h1 className="text-2xl font-bold">Fee History</h1>
+  <h1 className="text-2xl mr-5 font-bold">Fee History</h1>
 
   <button
     onClick={() =>
