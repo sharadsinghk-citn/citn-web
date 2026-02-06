@@ -150,6 +150,8 @@ exports.addFeePayment = async (req, res) => {
       .input("cheque", ChequeNo || null)
       .input("by", RecievedBy || req.user.UserName)
       .input("inst", InstallmentNo || 1)
+      .input("date", finalDate)
+
       .query(`
     INSERT INTO dbo.StudentCourseFees
     (
@@ -174,7 +176,7 @@ exports.addFeePayment = async (req, res) => {
       @cheque,
       @by,
       @inst,
-      GETDATE(),
+      @date,
       1
     )
   `);
