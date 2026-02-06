@@ -123,70 +123,99 @@ exports.getPendingFeesByMonth = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
+
 // Fee payment add karna (Admin only)
 exports.addFeePayment = async (req, res) => {
   try {
     const pool = await connectDB();
     const { studentId, courseId } = req.params;
+
     const {
       CourseFees,
       Discount,
       ModeofPayment,
       ChequeNo,
       RecievedBy,
-      InstallmentNo
+      InstallmentNo,
+      PaymentDate, // ✅ FRONTEND SE AAYEGI
     } = req.body;
 
     if (!CourseFees || !ModeofPayment) {
-      return res.status(400).json({ message: "CourseFees & ModeofPayment required" });
+      return res
+        .status(400)
+        .json({ message: "CourseFees & ModeofPayment required" });
     }
 
-    await pool.request()
+    /* ===== DATE HANDLE ===== */
+    let finalDate = PaymentDate
+      ? new Date(PaymentDate)
+      : new Date();
+
+    if (isNaN(finalDate.getTime())) {
+      finalDate = new Date();
+    }
+
+    /* ===== INSERT ===== */
+
+    await pool
+      .request()
       .input("sid", studentId)
       .input("cid", courseId)
       .input("fee", CourseFees)
       .input("disc", Discount || 0)
       .input("mode", ModeofPayment)
       .input("cheque", ChequeNo || null)
-      .input("by", RecievedBy || req.user.UserName)
+      .input("by", RecievedBy || req.user?.UserName || "Admin")
       .input("inst", InstallmentNo || 1)
-      .input("date", finalDate)
-
+      .input("date", finalDate) // ✅ NOW DEFINED
       .query(`
-    INSERT INTO dbo.StudentCourseFees
-    (
-      StudentId,
-      CourseId,
-      CourseFees,
-      Discount,
-      ModeofPayment,
-      ChequeNo,
-      RecievedBy,
-      InstallmentNo,
-      ReceivedDate,
-      Active
-    )
-    VALUES
-    (
-      @sid,
-      @cid,
-      @fee,
-      @disc,
-      @mode,
-      @cheque,
-      @by,
-      @inst,
-      @date,
-      1
-    )
-  `);
+        INSERT INTO dbo.StudentCourseFees
+        (
+          StudentId,
+          CourseId,
+          CourseFees,
+          Discount,
+          ModeofPayment,
+          ChequeNo,
+          RecievedBy,
+          InstallmentNo,
+          ReceivedDate,
+          Active
+        )
+        VALUES
+        (
+          @sid,
+          @cid,
+          @fee,
+          @disc,
+          @mode,
+          @cheque,
+          @by,
+          @inst,
+          @date,
+          1
+        )
+      `);
 
+    res.json({
+      success: true,
+      message: "Payment Added Successfully",
+      studentId,
+      courseId,
+      date: finalDate,
+    });
 
-    res.json({ message: "Payment Added Successfully", studentId, courseId });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Add Fee Error:", err);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to add payment",
+      error: err.message,
+    });
   }
 };
+
 
 /// Update fee payment (Admin only)
 exports.updateFeePayment = async (req, res) => {
