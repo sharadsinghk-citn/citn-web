@@ -396,7 +396,7 @@ export default function TeacherMarksPage() {
 
           {/* SUMMARY */}
 
-          <div className="bg-gray-50 p-4 rounded-lg grid grid-cols-3 text-center">
+<div className="bg-gray-50 p-5 rounded-lg grid grid-cols-3 text-center gap-3">
 
             <div>
               <p className="text-sm text-gray-500">Obtained</p>
@@ -405,7 +405,9 @@ export default function TeacherMarksPage() {
 
             <div>
               <p className="text-sm text-gray-500">Max</p>
-              <p className="font-bold text-xl">{maxTotal}</p>
+<p className="font-bold text-xl text-gray-700">
+  {obtained} / {maxTotal}
+</p>
             </div>
 
             <div>
@@ -449,21 +451,35 @@ function Mark({
   s: (n: number) => void;
 }) {
   return (
-    <div>
-      <label className="text-sm font-medium m-10 ">{label}</label>
+    <div className="space-y-2 text-center">
 
+      {/* Label */}
+      <label className="text-sm font-medium text-gray-700">
+        {label}
+      </label>
+
+      {/* Input */}
       <input
         type="number"
         min={0}
         max={max}
         value={v}
-        onChange={(e) => s(Math.min(Number(e.target.value), max))}
-        className="input-primary"
-        placeholder={`0-${max}`}
+        onChange={(e) =>
+          s(Math.min(Number(e.target.value), max))
+        }
+        className="input-primary text-center font-semibold"
+        placeholder={`0 - ${max}`}
       />
+
+      {/* Obtained / Total */}
+      <p className="text-xs text-gray-500">
+        {v} / {max}
+      </p>
+
     </div>
   );
 }
+
 
 function Stat({ label, value }: any) {
   return (
