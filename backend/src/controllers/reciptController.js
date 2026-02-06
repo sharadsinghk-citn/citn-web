@@ -199,3 +199,289 @@ doc.font("Helvetica-Oblique").fontSize(7)
     res.status(500).json({ message: "PDF generation failed" });
   }
 };
+exports.generateFullHistoryReceiptPDF = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const pool = await connectDB();
+
+    /* ================= FETCH DATA ================= */
+
+    const studentRes = await pool.request()
+      .input("id", id)
+      .query("SELECT * FROM StudentRegistration WHERE StudentId=@id");
+
+    if (!studentRes.recordset.length) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    const student = studentRes.recordset[0];
+
+    const payRes = await pool.request()
+      .input("id", id)
+      .query(`
+        SELECT 
+          scf.*,
+          mc.CourseName
+        FROM StudentCourseFees scf
+        JOIN MasterCourse mc ON scf.CourseId = mc.CourseId
+        WHERE scf.StudentId=@id AND scf.Active=1
+        ORDER BY scf.ReceivedDate ASC
+      `);
+
+    if (!payRes.recordset.length) {
+      return res.status(404).json({ message: "No payments found" });
+    }
+
+    const payments = payRes.recordset;
+
+    /* ================= CALCULATE ================= */
+
+    let totalPaid = 0;
+
+    payments.forEach(p => {
+      totalPaid += (p.CourseFees || 0) - (p.Discount || 0);
+    });
+
+    /* ================= PDF ================= */
+
+    const doc = new PDFDocument({
+      size: "A4",
+      margin: 25
+    });
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", "inline; filename=Fee_History.pdf");
+
+    doc.pipe(res);
+
+    /* ================= PATHS ================= */
+
+    const logoPath = path.join(__dirname, "../assets/logo2.png");
+
+    const photoBasePath = path.join(
+      __dirname,
+      "../images/UserProfileImages/ThumbImages"
+    );
+
+    const defaultPhoto = path.join(
+      __dirname,
+      "../assets/avatar.png" // 👉 optional default image
+    );
+
+    let photoPath = null;
+
+    if (student.ProfileImage) {
+      const fileName = path.basename(student.ProfileImage);
+
+      const fullPath = path.join(photoBasePath, fileName);
+
+      if (fs.existsSync(fullPath)) {
+        photoPath = fullPath;
+      }
+    }
+
+    // fallback
+    if (!photoPath && fs.existsSync(defaultPhoto)) {
+      photoPath = defaultPhoto;
+    }
+
+    /* ================= DRAW ================= */
+
+    let y = 25;
+
+    /* OUTER BOX */
+    doc.rect(20, 20, 555, 800).stroke();
+
+    /* HEADER */
+    doc.rect(20, y, 555, 70).stroke();
+
+    if (fs.existsSync(logoPath)) {
+      doc.image(logoPath, 30, y + 15, { width: 40 });
+    }
+
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(16)
+      .text(
+        "CENTER FOR INFORMATION TECHNOLOGY AND NETWORK",
+        90,
+        y + 18,
+        { width: 470, align: "center" }
+      );
+
+    doc
+      .fontSize(9)
+      .font("Helvetica")
+      .text(
+        "Shop No 12/2, Main Road, Asola Fatehpur Beri, Chattarpur, Delhi - 110074",
+        90,
+        y + 45,
+        { width: 470, align: "center" }
+      );
+
+    y += 85;
+
+    /* TITLE */
+
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(14)
+      .text("STUDENT FEE HISTORY", 20, y, {
+        width: 555,
+        align: "center"
+      });
+
+    y += 25;
+
+    /* STUDENT BOX */
+
+    const boxH = 95;
+
+    doc.rect(30, y, 255, boxH).stroke();
+    doc.rect(305, y, 255, boxH).stroke();
+
+    /* PHOTO */
+
+    if (photoPath) {
+      doc.image(photoPath, 35, y + 25, {
+        width: 50,
+        height: 50,
+        fit: [50, 50],
+        align: "center"
+      });
+    }
+
+    doc.font("Helvetica-Bold").fontSize(10)
+      .text("STUDENT DETAILS", 95, y + 5);
+
+    doc.font("Helvetica").fontSize(9)
+      .text(
+        `Name: ${student.StudentFirstName} ${student.StudentLastName || ""}`,
+        95,
+        y + 22,
+        { width: 180 }
+      )
+      .text(`Reg No: ${student.RegistrationNumber}`, 95, y + 38)
+      .text(`Mobile: ${student.ContactNo || "-"}`, 95, y + 54)
+      .text(`Address: ${student.Address || "-"}`, 95, y + 70, { width: 180 });
+
+    /* SUMMARY */
+
+    doc.font("Helvetica-Bold").fontSize(10)
+      .text("SUMMARY", 315, y + 5);
+
+    doc.font("Helvetica").fontSize(9)
+      .text(`Total Installments: ${payments.length}`, 315, y + 25)
+      .text(`Total Paid: ₹ ${totalPaid.toLocaleString("en-IN")}`, 315, y + 45)
+      .text(`Generated On: ${new Date().toLocaleDateString("en-IN")}`, 315, y + 65);
+
+    y += boxH + 25;
+
+    /* TABLE HEADER */
+
+    doc.font("Helvetica-Bold").fontSize(10);
+
+    const colX = [30, 75, 150, 320, 385, 455];
+    const rowH = 22;
+
+    doc.rect(30, y, 530, rowH).stroke();
+
+    const headers = ["Inst", "Date", "Course Name", "Paid", "Disc", "Mode"];
+
+    headers.forEach((h, i) => {
+      doc.text(h, colX[i] + 2, y + 6);
+    });
+
+    y += rowH;
+
+    /* TABLE ROWS */
+
+    doc.font("Helvetica").fontSize(9);
+
+    payments.forEach((p) => {
+
+      if (y > 760) {
+        doc.addPage();
+        y = 40;
+
+        doc.rect(30, y, 530, rowH).stroke();
+
+        headers.forEach((h, i) => {
+          doc.text(h, colX[i] + 2, y + 6);
+        });
+
+        y += rowH;
+      }
+
+      doc.rect(30, y, 530, rowH).stroke();
+
+      doc.text(p.InstallmentNo || "-", colX[0] + 2, y + 6);
+
+      doc.text(
+        p.ReceivedDate
+          ? new Date(p.ReceivedDate).toLocaleDateString("en-IN")
+          : "-",
+        colX[1] + 2,
+        y + 6
+      );
+
+      doc.text(
+        p.CourseName || "-",
+        colX[2] + 2,
+        y + 5,
+        {
+          width: 160,
+          ellipsis: true
+        }
+      );
+
+      doc.text(p.CourseFees || 0, colX[3] + 2, y + 6);
+
+      doc.text(p.Discount || 0, colX[4] + 2, y + 6);
+
+      doc.text(p.ModeofPayment || "-", colX[5] + 2, y + 6);
+
+      y += rowH;
+    });
+
+    y += 20;
+
+    /* TOTAL */
+
+    doc.rect(30, y, 530, 35).stroke();
+
+    doc.font("Helvetica-Bold").fontSize(11);
+
+    doc.text(
+      `TOTAL PAID : ${totalPaid.toLocaleString("en-IN")}`,
+      10,
+      y + 10,
+      { width: 530, align: "right" }
+    );
+
+    y += 55;
+
+    /* FOOTER */
+
+    doc.fontSize(8).font("Helvetica-Oblique");
+
+    doc.text(
+      "This is a system generated receipt. For any queries please contact CITN Office.",
+      30,
+      y,
+      {
+        width: 530,
+        align: "center"
+      }
+    );
+
+    doc.end();
+
+  } catch (err) {
+    console.error("History Receipt Error:", err);
+
+    res.status(500).json({
+      message: "History receipt failed"
+    });
+  }
+};

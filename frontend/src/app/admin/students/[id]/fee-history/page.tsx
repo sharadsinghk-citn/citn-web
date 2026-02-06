@@ -110,6 +110,7 @@ export default function FeeHistoryPage() {
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
+
       <div className="flex items-center gap-3">
         <button
           onClick={() => router.back()}
@@ -117,7 +118,18 @@ export default function FeeHistoryPage() {
         >
           <ArrowLeft />
         </button>
-        <h1 className="text-2xl font-bold">Fee History</h1>
+<div className="flex justify-between items-center">
+  <h1 className="text-2xl font-bold">Fee History</h1>
+
+  <button
+    onClick={() =>
+      window.open(`/api/fees/receipt/history/${studentId}`, "_blank")
+    }
+    className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+  >
+    Download Full Receipt
+  </button>
+</div>
       </div>
 
       {/* Student Card */}

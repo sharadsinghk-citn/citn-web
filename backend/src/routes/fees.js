@@ -23,6 +23,12 @@ router.get('/earnings/:period', roleCheck('admin'), fees.getEarningsByPeriod);
 router.delete("/:id", roleCheck("admin"), fees.deleteFeePayment);
 router.get("/years", roleCheck("admin"), fees.getFeeYears);
 router.get("/receipt/:id", receipt.generateReceiptPDF);
+router.get(
+  "/receipt/history/:id",
+  roleCheck("admin"),
+  receipt.generateFullHistoryReceiptPDF
+);
+
 router.put("/:id", roleCheck("admin"), fees.updateFeePayment);
 
 module.exports = router;
