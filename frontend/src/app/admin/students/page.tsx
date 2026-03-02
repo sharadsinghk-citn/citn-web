@@ -20,9 +20,12 @@ type Student = {
 export default function StudentsPage() {
   const router = useRouter();
   const [students, setStudents] = useState<Student[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
   const [showUpdatePopup, setShowUpdatePopup] = useState(false);
+
+  
 
   /* ================= FETCH STUDENTS ================= */
 
@@ -68,6 +71,22 @@ export default function StudentsPage() {
     document.body.style.overflow = "auto";
   };
 }, [showUpdatePopup]);
+
+function smartMatch(student: Student, query: string) {
+  if (!query) return true;
+
+  const q = query.toLowerCase();
+
+  const reg = student.RegistrationNumber.toLowerCase();
+  const cleanReg = reg.replaceAll("/", " ");
+
+  return (
+    reg.includes(q) ||
+    cleanReg.includes(q) ||
+    student.StudentFirstName.toLowerCase().includes(q) ||
+    (student.StudentLastName || "").toLowerCase().includes(q)
+  );
+}
 
 
   /* ================= ACTION HANDLERS ================= */
@@ -158,7 +177,9 @@ const handleEdit = async (student: Student) => {
       ),
     },
   ];
-
+const filteredStudents = students.filter(s =>
+  smartMatch(s, searchTerm)
+);
   /* ================= STATS ================= */
 
   const totalStudents = students.length;
@@ -203,17 +224,16 @@ const handleEdit = async (student: Student) => {
         <StatCard label="With Course" value={withCourse} />
         <StatCard label="Without Course" value={withoutCourse} />
       </div>
-
+ 
       {/* Table */}
       <DataTable
         title="All Students"
         columns={columns}
-        data={students}
+       data={filteredStudents}
         loading={loading}
         onView={handleView}
         onEdit={handleEdit}
         onDelete={handleDelete}
-        searchable
         pagination
         pageSize={10}
       />

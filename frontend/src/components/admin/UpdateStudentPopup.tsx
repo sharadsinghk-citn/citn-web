@@ -388,12 +388,12 @@ setDocumentPreview(`/api/admin/students/${student.StudentId}/documents`);    }
                 {profilePreview ? (
                   <div className="relative">
                     <div className="relative w-48 h-48 mx-auto">
-                      <img
-                        src={profilePreview} alt="Profile preview"
-
-                        className="object-cover rounded-lg"
-                      />
-                    </div>
+  <img
+    src={profilePreview}
+    alt="Profile preview"
+    className="w-full h-full object-cover rounded-lg"
+  />
+</div>
                     <div className="absolute top-2 right-2 flex gap-1">
                       {formData.ProfileImage ? (
                         <button
@@ -475,11 +475,10 @@ setDocumentPreview(`/api/admin/students/${student.StudentId}/documents`);    }
       </div>
     ) : (
       <div className="relative w-48 h-48 mx-auto">
-        <img
-          src={documentPreview}
-          alt="Document preview"
-          className="object-cover rounded-lg"
-        />
+       <img
+  src={documentPreview}
+  className="w-full h-full object-cover rounded-lg"
+/>
       </div>
     )}
 

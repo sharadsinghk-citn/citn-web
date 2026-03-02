@@ -83,18 +83,45 @@ export default function DataTable<T = any>({
   const activePage = currentPage ?? internalPage;
   const changePage = onPageChange ?? setInternalPage;
 
-  /* ================= FILTER ================= */
-  const filteredData = useMemo(() => {
-    if (!search) return data;
+const filteredData = useMemo(() => {
+  if (!search) return data;
 
-    return data.filter((row: any) =>
-      columns.some((c) =>
-        String(row[c.accessor as string] ?? "")
-          .toLowerCase()
-          .includes(search.toLowerCase())
-      )
-    );
-  }, [data, search, columns]);
+  const terms = search.toLowerCase().split(" ");
+
+  return data.filter((row: any) => {
+    return terms.every((term) => {
+      
+      // ONLY ALLOWED FIELDS
+      const searchableFields = [
+        "StudentFirstName",
+        "StudentLastName",
+        "RegistrationNumber",
+      ];
+
+      return searchableFields.some((field) => {
+        const value = String(row[field] ?? "").toLowerCase();
+
+        if (!value) return false;
+
+        // normal match
+        if (value.includes(term)) return true;
+
+        // smart REG search
+        if (field === "RegistrationNumber") {
+          const clean = value.replaceAll("/", " ");
+          const parts = value.split("/");
+
+          return (
+            clean.includes(term) ||
+            parts.some((p) => p.includes(term))
+          );
+        }
+
+        return false;
+      });
+    });
+  });
+}, [data, search]);
 
   /* ================= SORT ================= */
   const sortedData = useMemo(() => {
