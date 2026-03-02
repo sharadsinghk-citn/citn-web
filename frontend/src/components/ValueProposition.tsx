@@ -3,7 +3,6 @@
 import { motion } from "framer-motion";
 import { CheckCircle, Award, Users, BookOpen, Shield, Laptop } from "lucide-react";
 import React from "react";
-
 export default function ValueProposition() {
   const values = [
     {
