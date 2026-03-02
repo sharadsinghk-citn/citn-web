@@ -112,8 +112,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
       setProfilePreview(`/api/admin/students/${student.StudentId}/photo`);
     }
     if (student.DocumentImage) {
-      setDocumentPreview(`/api/admin/students/${student.StudentId}/document`);
-    }
+setDocumentPreview(`/api/admin/students/${student.StudentId}/documents`);    }
   }, [student]);
 
 

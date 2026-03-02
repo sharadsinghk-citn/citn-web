@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
 const BACKEND = process.env.BACKEND_URL!;
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -14,14 +15,8 @@ export async function GET(
   }
 
   const res = await fetch(`${BACKEND}/api/students/${id}/document`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: { Authorization: `Bearer ${token}` },
   });
-
-  if (!res.ok) {
-    return new NextResponse("Not found", { status: res.status });
-  }
 
   return new NextResponse(await res.arrayBuffer(), {
     headers: {
