@@ -3,8 +3,6 @@
 import { useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import { X, Save, Upload, User, FileText, Trash2 } from "lucide-react";
-import Image from "next/image";
-import { env } from "node:process";
 
 interface StudentProfile {
   StudentId: number;
@@ -216,7 +214,11 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
     } else {
       if (formData.DocumentImage) {
         setFormData(prev => ({ ...prev, DocumentImage: null }));
-        setDocumentPreview(student.DocumentImage ? `/api/student/${student.StudentId}/document` : null);
+        setDocumentPreview(
+  student.DocumentImage
+    ? `/api/admin/students/${student.StudentId}/document`
+    : null
+);
         if (documentFileRef.current) documentFileRef.current.value = "";
       }
     }
@@ -386,7 +388,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
 
                 {profilePreview ? (
                   <div className="relative">
-                    <div className="relative w-48 h-65 mx-auto">
+                    <div className="relative w-48 h-48 mx-auto">
                       <img
                         src={profilePreview} alt="Profile preview"
 
@@ -462,58 +464,47 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
                   id="document-update-upload"
                 />
 
-                {documentPreview ? (
-                  <div className="relative">
-                    {documentPreview.startsWith("data:image") || documentPreview === "document" ? (
-                      documentPreview === "document" ? (
-                        <div className="py-8">
-                          <FileText className="mx-auto h-12 w-12 text-gray-400" />
-                          <p className="mt-2 text-sm text-gray-600">New document uploaded</p>
-                          <p className="text-xs text-gray-500">
-                            {formData.DocumentImage?.name}
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="relative w-48 h-48 mx-auto">
-                          <img
-                            src={`${process.env.NEXT_PUBLIC_API_URL}${documentPreview}`}
-                            alt="Document preview"
-                            className="object-cover rounded-lg"
-                          />
-                        </div>
-                      )
-                    ) : (
-                      <div className="relative w-48 h-48 mx-auto">
-                        <img
-                          src={`${process.env.NEXT_PUBLIC_BACKEND_URL}${documentPreview}`}
-                          alt="Document preview"
-                          className="object-cover rounded-lg"
-                        />
-                      </div>
-                    )}
-                    <div className="absolute top-2 right-2 flex gap-1">
-                      {formData.DocumentImage ? (
-                        <button
-                          type="button"
-                          onClick={() => clearNewUpload("document")}
-                          className="bg-yellow-500 text-white p-1 rounded-full hover:bg-yellow-600"
-                          title="Clear new upload"
-                        >
-                          <X size={16} />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => removeFile("document")}
-                          className="bg-red-500 text-white p-1 rounded-full hover:bg-red-600"
-                          title="Remove document"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
+{documentPreview ? (
+  <div className="relative">
+    {documentPreview === "document" ? (
+      <div className="py-8">
+        <FileText className="mx-auto h-12 w-12 text-gray-400" />
+        <p className="mt-2 text-sm text-gray-600">New document uploaded</p>
+        <p className="text-xs text-gray-500">
+          {formData.DocumentImage?.name}
+        </p>
+      </div>
+    ) : (
+      <div className="relative w-48 h-48 mx-auto">
+        <img
+          src={documentPreview}
+          alt="Document preview"
+          className="object-cover rounded-lg"
+        />
+      </div>
+    )}
+
+    <div className="absolute top-2 right-2 flex gap-1">
+      {formData.DocumentImage ? (
+        <button
+          type="button"
+          onClick={() => clearNewUpload("document")}
+          className="bg-yellow-500 text-white p-1 rounded-full hover:bg-yellow-600"
+        >
+          <X size={16} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => removeFile("document")}
+          className="bg-red-500 text-white p-1 rounded-full hover:bg-red-600"
+        >
+          <Trash2 size={16} />
+        </button>
+      )}
+    </div>
+  </div>
+) : (
                   <label htmlFor="document-update-upload" className="cursor-pointer">
                     <div className="py-8">
                       <Upload className="mx-auto h-12 w-12 text-gray-400" />

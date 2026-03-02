@@ -1543,7 +1543,6 @@ exports.getStudentPhoto = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
-
 exports.getStudentDocument = async (req, res) => {
   try {
     const { id } = req.params;
@@ -1558,11 +1557,18 @@ exports.getStudentDocument = async (req, res) => {
     }
 
     let dbPath = result.recordset[0].DocumentImage;
-    if (dbPath.startsWith("~/")) dbPath = dbPath.replace("~/", "");
 
-    const filePath = path.join(__dirname, "../", dbPath);
+    // remove "~/" safely
+    dbPath = dbPath.replace(/^~\//, "");
+
+    // build absolute path correctly
+    const filePath = path.resolve(__dirname, "..", dbPath);
+
     if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ message: "Document file missing on server" });
+      return res.status(404).json({
+        message: "Document file missing on server",
+        pathTried: filePath
+      });
     }
 
     res.sendFile(filePath);
