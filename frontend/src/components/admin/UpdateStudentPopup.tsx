@@ -67,7 +67,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourses, setSelectedCourses] = useState<number[]>([]);
   const [assignedCourses, setAssignedCourses] = useState<any[]>([]);
-  
+
   const profileFileRef = useRef<HTMLInputElement>(null);
   const documentFileRef = useRef<HTMLInputElement>(null);
 
@@ -108,13 +108,13 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
     fetchInitialCodes();
     fetchCourses();
     //fetchAssignedCourses();
-    
+
     // Set previews from existing student data
     if (student.ProfileImage) {
-      setProfilePreview(`/api/students/${student.StudentId}/photo`);
+      setProfilePreview(`/api/admin/students/${student.StudentId}/photo`);
     }
     if (student.DocumentImage) {
-      setDocumentPreview(`/api/students/${student.StudentId}/document`);
+      setDocumentPreview(`/api/admin/students/${student.StudentId}/document`);
     }
   }, [student]);
 
@@ -161,7 +161,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
       }
       setFormData(prev => ({ ...prev, ProfileImage: file }));
       setRemoveProfileImage(false);
-      
+
       const reader = new FileReader();
       reader.onloadend = () => {
         setProfilePreview(reader.result as string);
@@ -174,7 +174,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
       }
       setFormData(prev => ({ ...prev, DocumentImage: file }));
       setRemoveDocumentImage(false);
-      
+
       if (file.type.startsWith("image/")) {
         const reader = new FileReader();
         reader.onloadend = () => {
@@ -211,8 +211,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
     if (type === "profile") {
       if (formData.ProfileImage) {
         setFormData(prev => ({ ...prev, ProfileImage: null }));
-        setProfilePreview(student.ProfileImage ? `/api/student/${student.StudentId}/photo` : null);
-        if (profileFileRef.current) profileFileRef.current.value = "";
+        setProfilePreview(student.ProfileImage ? `/api/admin/students/${student.StudentId}/photo` : null); if (profileFileRef.current) profileFileRef.current.value = "";
       }
     } else {
       if (formData.DocumentImage) {
@@ -374,7 +373,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
                   </button>
                 )}
               </div>
-              
+
               <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
                 <input
                   type="file"
@@ -384,13 +383,12 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
                   className="hidden"
                   id="profile-update-upload"
                 />
-                
+
                 {profilePreview ? (
                   <div className="relative">
-                    <div className="relative w-48 h-48 mx-auto">
+                    <div className="relative w-48 h-65 mx-auto">
                       <img
-                        src={`${process.env.NEXT_PUBLIC_API_URL}${profilePreview}`}
-                        alt="Profile preview"
+                        src={profilePreview} alt="Profile preview"
 
                         className="object-cover rounded-lg"
                       />
@@ -429,7 +427,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
                   </label>
                 )}
               </div>
-              
+
               {removeProfileImage && (
                 <div className="text-sm text-red-600 bg-red-50 p-2 rounded">
                   Profile image will be removed when you save changes.
@@ -453,7 +451,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
                   </button>
                 )}
               </div>
-              
+
               <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
                 <input
                   type="file"
@@ -463,7 +461,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
                   className="hidden"
                   id="document-update-upload"
                 />
-                
+
                 {documentPreview ? (
                   <div className="relative">
                     {documentPreview.startsWith("data:image") || documentPreview === "document" ? (
@@ -529,7 +527,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
                   </label>
                 )}
               </div>
-              
+
               {removeDocumentImage && (
                 <div className="text-sm text-red-600 bg-red-50 p-2 rounded">
                   Document will be removed when you save changes.
@@ -582,7 +580,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
             {/* Personal Information */}
             <div className="space-y-4">
               <h3 className="font-semibold text-gray-900 border-b pb-2">Personal Information</h3>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Registration Number
@@ -658,7 +656,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
             {/* Parent Information */}
             <div className="space-y-4">
               <h3 className="font-semibold text-gray-900 border-b pb-2">Parent Information</h3>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Father's Name *
@@ -717,7 +715,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
             {/* Contact Information */}
             <div className="space-y-4">
               <h3 className="font-semibold text-gray-900 border-b pb-2">Contact Information</h3>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Mobile Number *
@@ -791,7 +789,7 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
             {/* Education & Other Info */}
             <div className="space-y-4">
               <h3 className="font-semibold text-gray-900 border-b pb-2">Education & Other Info</h3>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Highest Qualification
