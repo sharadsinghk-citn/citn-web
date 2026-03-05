@@ -65,6 +65,7 @@ interface FormData {
   DocumentImage?: File | null;
   CourseIds?: number[];
 }
+import Cropper from "react-easy-crop";
 
 export default function AddStudentPage() {
   const router = useRouter();
@@ -77,6 +78,11 @@ export default function AddStudentPage() {
   const [documentPreview, setDocumentPreview] = useState<string | null>(null);
   const [generatedRegNo, setGeneratedRegNo] = useState<string>("");
   
+const [crop, setCrop] = useState({ x: 0, y: 0 });
+const [zoom, setZoom] = useState(1);
+const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+const [showCropModal, setShowCropModal] = useState(false);
+const [imageToCrop, setImageToCrop] = useState<string | null>(null);
   const profileFileRef = useRef<HTMLInputElement>(null);
   const documentFileRef = useRef<HTMLInputElement>(null);
 
@@ -183,23 +189,19 @@ const fetchCourses = async () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (type === "profile") {
-      if (!file.type.startsWith("image/")) {
-        toast.error("Please upload an image file for profile");
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error("Profile image size should be less than 5MB");
-        return;
-      }
-      setFormData(prev => ({ ...prev, ProfileImage: file }));
-      
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfilePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    } else {
+   if (type === "profile") {
+  if (!file.type.startsWith("image/")) {
+    toast.error("Please upload an image file for profile");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onloadend = () => {
+    setImageToCrop(reader.result as string);
+    setShowCropModal(true);   // open crop modal
+  };
+  reader.readAsDataURL(file);
+} else {
       if (file.size > 10 * 1024 * 1024) {
         toast.error("Document size should be less than 10MB");
         return;
@@ -229,6 +231,44 @@ const fetchCourses = async () => {
       if (documentFileRef.current) documentFileRef.current.value = "";
     }
   };
+
+  const createImage = (url: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+const image = new window.Image();    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", error => reject(error));
+    image.src = url;
+  });
+
+const getCroppedImg = async (imageSrc: string, cropPixels: any) => {
+  const image = await createImage(imageSrc);
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  canvas.width = cropPixels.width;
+  canvas.height = cropPixels.height;
+
+  ctx?.drawImage(
+    image,
+    cropPixels.x,
+    cropPixels.y,
+    cropPixels.width,
+    cropPixels.height,
+    0,
+    0,
+    cropPixels.width,
+    cropPixels.height
+  );
+
+  return new Promise<File>((resolve) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], "profile.jpeg", {
+        type: "image/jpeg",
+      });
+      resolve(file);
+    }, "image/jpeg");
+  });
+};
 
   const handleCourseToggle = (courseId: number) => {
     setSelectedCourses(prev => {
@@ -397,6 +437,7 @@ const fetchCourses = async () => {
                   >
                     <X size={16} />
                   </button>
+                  
                 </div>
               ) : (
                 <label htmlFor="profile-upload" className="cursor-pointer">
@@ -409,6 +450,8 @@ const fetchCourses = async () => {
                   </div>
                 </label>
               )}
+
+
             </div>
           </div>
 
@@ -949,6 +992,99 @@ const fetchCourses = async () => {
           </button>
         </div>
       </form>
+      
+{showCropModal && imageToCrop && (
+  <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl p-6 relative animate-fadeIn">
+      
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-xl font-semibold text-gray-800">
+          Adjust Profile Photo
+        </h3>
+        <button
+          onClick={() => setShowCropModal(false)}
+          className="text-gray-500 hover:text-red-500 text-xl"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Crop Area */}
+<div className="relative w-full h-[450px] bg-gray-100 rounded-xl overflow-hidden">
+  <Cropper
+    image={imageToCrop}
+    crop={crop}
+    zoom={zoom}
+    aspect={1}                 // Perfect square
+    cropShape="rect"           // Force square
+    showGrid={true}
+    minZoom={1}
+    maxZoom={4}                // More zoom freedom for mobile photos
+    restrictPosition={false}   // Allow free side adjustment
+    objectFit="cover"
+    onCropChange={setCrop}
+    onZoomChange={setZoom}
+    onCropComplete={(_, croppedPixels) =>
+      setCroppedAreaPixels(croppedPixels)
+    }
+  />
+</div>
+
+      {/* Zoom Slider */}
+     <div className="mt-6">
+  <div className="flex justify-between text-sm text-gray-600 mb-2">
+    <span>Fit</span>
+    <span>Zoom In</span>
+  </div>
+
+  <input
+    type="range"
+    value={zoom}
+    min={1}
+    max={4}
+    step={0.05}
+    onChange={(e) => setZoom(Number(e.target.value))}
+    className="w-full accent-blue-600 cursor-pointer"
+  />
+</div>
+
+      {/* Buttons */}
+      <div className="mt-6 flex justify-end gap-3">
+        <button
+          onClick={() => setShowCropModal(false)}
+          className="px-5 py-2 rounded-lg border border-gray-300 hover:bg-gray-100 transition"
+        >
+          Cancel
+        </button>
+
+        <button
+          onClick={async () => {
+            if (!imageToCrop || !croppedAreaPixels) return;
+
+            const croppedFile = await getCroppedImg(
+              imageToCrop,
+              croppedAreaPixels
+            );
+
+            const previewUrl = URL.createObjectURL(croppedFile);
+
+            setFormData((prev) => ({
+              ...prev,
+              ProfileImage: croppedFile,
+            }));
+
+            setProfilePreview(previewUrl);
+            setShowCropModal(false);
+          }}
+          className="px-6 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition shadow-md"
+        >
+          Save Photo
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
       <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
         <h4 className="font-medium text-blue-800 mb-2">Note:</h4>
