@@ -935,7 +935,6 @@ export default function AddStudentPage() {
       {showCropModal && imageToCrop && (
         <ImageCropperModal
           imageSrc={imageToCrop}
-          aspectRatio={1}
           onCropDone={(file, previewUrl) => {
             setFormData((prev) => ({ ...prev, ProfileImage: file }));
             setProfilePreview(previewUrl);
