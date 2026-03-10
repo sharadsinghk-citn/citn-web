@@ -4,6 +4,7 @@ const roleCheck = require("../middleware/roleCheck");
 const admin = require("../controllers/adminController");
 const router = express.Router();
 const multer = require("multer");
+const report = require("../controllers/report");
 const upload = multer({ storage: multer.memoryStorage() });
 
 const uploadEmployeeFiles = multer({
@@ -84,6 +85,11 @@ router.get("/search-user", roleCheck("admin"), admin.searchUser);
 router.put("/reset-password/:userId", roleCheck("admin"), admin.resetPassword);
 router.post("/teacher/assign-course", roleCheck("admin"), admin.assignCourseToTeacher);
 router.get("/faculty/no-course", roleCheck("admin"), admin.getFacultyWithoutCourse);
+router.get(
+  "/student-report/:id",
+  roleCheck("admin"),
+  report.generateStudentFullReportPDF
+);
 
 
 // Add to existing routes

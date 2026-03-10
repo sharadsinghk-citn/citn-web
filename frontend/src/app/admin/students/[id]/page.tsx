@@ -28,6 +28,7 @@ import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Image from "next/image";
 import Link from "next/link";
+import { useRef } from "react";
 
 // Types
 interface Student {
@@ -131,7 +132,10 @@ export default function ViewStudentPage() {
   const params = useParams();
   const studentId = params?.id as string;
 
+
   // States
+  const [reportOpen, setReportOpen] = useState(false);
+const reportRef = useRef<HTMLDivElement | null>(null);
   const [student, setStudent] = useState<Student | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -325,6 +329,9 @@ export default function ViewStudentPage() {
     }
   }, [studentId, fetchStudentData]);
 
+
+  
+
   // Handle delete student
   const handleDelete = async () => {
     if (!confirm("Are you sure you want to delete this student? This action cannot be undone.")) {
@@ -347,6 +354,11 @@ export default function ViewStudentPage() {
       toast.error(err.message || "Failed to delete student");
     }
   };
+
+
+function openPDF(section = "all") {
+  window.open(`/api/admin/student-report/${studentId}?sections=${section}`, "_blank");
+}
 
   // Handle download receipt
   const handleDownloadReceipt = (paymentId: number) => {
@@ -393,6 +405,20 @@ export default function ViewStudentPage() {
   // Calculate pending fees from payments if no summary
   const pendingFees = feeSummary?.PendingFee || 
     (courses.reduce((sum, course) => sum + (course.CourseFees || 0), 0) - totalPaid);
+
+    useEffect(() => {
+  const handleClickOutside = (e: MouseEvent) => {
+    if (reportRef.current && !reportRef.current.contains(e.target as Node)) {
+      setReportOpen(false);
+    }
+  };
+
+  document.addEventListener("mousedown", handleClickOutside);
+
+  return () => {
+    document.removeEventListener("mousedown", handleClickOutside);
+  };
+}, []);
 
   // Loading state
   if (loading.student && !student) {
@@ -528,6 +554,65 @@ export default function ViewStudentPage() {
           </div>
 
           <div className="flex gap-2">
+<div className="relative" ref={reportRef}>
+
+<button
+onClick={() => setReportOpen(!reportOpen)}
+className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+>
+<FileDown className="h-4 w-4"/>
+Export Report
+</button>
+
+{reportOpen && (
+<div className="absolute right-0 mt-2 w-52 bg-white border rounded-lg shadow-lg z-50">
+
+<button
+onClick={() => {openPDF("registration"); setReportOpen(false);}}
+className="w-full text-left px-4 py-2 hover:bg-gray-100"
+>
+Registration
+</button>
+
+<button
+onClick={() => {openPDF("courses"); setReportOpen(false);}}
+className="w-full text-left px-4 py-2 hover:bg-gray-100"
+>
+Courses
+</button>
+
+<button
+onClick={() => {window.open(`/api/fees/receipt/history/${studentId}`, "_blank"); setReportOpen(false);}}
+className="w-full text-left px-4 py-2 hover:bg-gray-100"
+>
+Fees
+</button>
+
+<button
+onClick={() => {openPDF("marks"); setReportOpen(false);}}
+className="w-full text-left px-4 py-2 hover:bg-gray-100"
+>
+Marks
+</button>
+
+<button
+onClick={() => {openPDF("attendance"); setReportOpen(false);}}
+className="w-full text-left px-4 py-2 hover:bg-gray-100"
+>
+Attendance
+</button>
+
+<button
+onClick={() => {openPDF("all"); setReportOpen(false);}}
+className="w-full text-left px-4 py-2 hover:bg-gray-100 font-semibold"
+>
+Full Report
+</button>
+
+</div>
+)}
+
+</div>
             <Link
               href={`/admin/students/${studentId}/edit`}
               className="flex items-center gap-2 px-4 py-2 bg-white border rounded-lg hover:bg-gray-50"
