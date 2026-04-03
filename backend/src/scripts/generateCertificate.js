@@ -75,15 +75,15 @@ async function generateCertificate(studentId, grade = "A", type = "basic") {
 
     // Replace placeholders
     doc.setData({
-      NAME: data.name,
-      FATHERS_NAME: data.FathersName,
-      SELECTED_COURSE: data.CourseName,
-      GRADE: grade,
-      REG_NUM: data.RegistrationNumber,
-      COURSE_DUR: data.CourseDuration,
-      DATE_OF_JOINING: moment(data.DateOfJoining).format("DD-MM-YYYY"),
-      CURRENT_DATE: moment().format("DD-MM-YYYY"),
-      CERTIFICATE_TYPE: type.toUpperCase(),
+  NAME: data.name?.toUpperCase(),
+  FATHERS_NAME: data.FathersName?.toUpperCase(),
+  SELECTED_COURSE: data.CourseName?.toUpperCase(),
+  GRADE: grade?.toUpperCase(),
+  REG_NUM: data.RegistrationNumber?.toUpperCase(),
+  COURSE_DUR: data.CourseDuration?.toUpperCase(),
+  DATE_OF_JOINING: moment(data.DateOfJoining).format("DD-MM-YYYY"),
+  CURRENT_DATE: moment().format("DD-MM-YYYY"),
+  CERTIFICATE_TYPE: type?.toUpperCase(),
     });
 
     doc.render();

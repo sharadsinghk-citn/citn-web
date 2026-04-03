@@ -248,12 +248,16 @@ exports.bulkDeleteTableData = async (req, res) => {
   }
 };
 
-
 exports.previewCertificate = async (req, res) => {
   try {
     const { studentId, courseId, grade, dateOfJoining, issueDate, type } = req.body;
 
     const pool = await connectDB();
+
+    // ✅ Helper function (GLOBAL CAPS)
+    function toCaps(value) {
+      return value ? String(value).toUpperCase() : "";
+    }
 
     const result = await pool.request()
       .input("studentId", studentId)
@@ -277,8 +281,8 @@ exports.previewCertificate = async (req, res) => {
 
     const data = result.recordset[0];
 
+    // ✅ Template selection
     let templateFile = "certificate_template.docx";
-
     if (type === "account") templateFile = "accountcert_template.docx";
     if (type === "diploma") templateFile = "diploma_template.docx";
 
@@ -301,13 +305,14 @@ exports.previewCertificate = async (req, res) => {
       linebreaks: true
     });
 
+    // ✅ ALL DATA IN CAPS
     doc.render({
-      NAME: data.name || "",
-      FATHERS_NAME: data.FathersName || "",
-      SELECTED_COURSE: data.CourseName || "",
-      GRADE: grade || "",
-      REG_NUM: data.RegistrationNumber || "",
-      COURSE_DUR: data.CourseDuration || "N/A",
+      NAME: toCaps(data.name),
+      FATHERS_NAME: toCaps(data.FathersName),
+      SELECTED_COURSE: toCaps(data.CourseName),
+      GRADE: toCaps(grade),
+      REG_NUM: toCaps(data.RegistrationNumber),
+      COURSE_DUR: toCaps(data.CourseDuration || "N/A"),
 
       DATE_OF_JOINING: dateOfJoining
         ? moment(dateOfJoining).format("DD-MM-YYYY")
@@ -321,7 +326,7 @@ exports.previewCertificate = async (req, res) => {
         ? moment(issueDate).format("DD-MM-YYYY")
         : moment().format("DD-MM-YYYY"),
 
-      CERTIFICATE_TYPE: type ? type.toUpperCase() : ""
+      CERTIFICATE_TYPE: toCaps(type)
     });
 
     const docxBuffer = doc.getZip().generate({
@@ -330,16 +335,16 @@ exports.previewCertificate = async (req, res) => {
 
     const timestamp = Date.now();
 
-    const safeReg = data.RegistrationNumber.replace(/[^a-zA-Z0-9_-]/g, "_");
+    // ✅ SAFE + CAPS REG NUMBER
+    const safeReg = toCaps(data.RegistrationNumber)
+      .replace(/[^A-Z0-9_-]/g, "_");
 
-    // -------- NEW STORAGE PATH --------
-
+    // -------- STORAGE PATH --------
     const basePath = path.join(
       __dirname,
       "../certificates/generated"
     );
 
-    // Ensure folder exists
     if (!fs.existsSync(basePath)) {
       fs.mkdirSync(basePath, { recursive: true });
     }
@@ -358,8 +363,7 @@ exports.previewCertificate = async (req, res) => {
 
     console.log("DOCX successfully created:", savedDocx);
 
-    // -------- CALL PYTHON SCRIPT FOR PDF CONVERSION --------
-
+    // -------- PYTHON CONVERSION --------
     const { exec } = require("child_process");
 
     const pythonScript = path.join(
@@ -382,24 +386,21 @@ exports.previewCertificate = async (req, res) => {
       );
     });
 
-    // -------- SHOW PDF PREVIEW TO ADMIN --------
+    // -------- PREVIEW URL --------
+    const fileName = path.basename(savedPdf);
 
-const fileName = path.basename(savedPdf);
+    const previewUrl = `${req.protocol}://${req.get("host")}/certificates/${fileName}`;
 
-const previewUrl = `${req.protocol}://${req.get("host")}/certificates/${fileName}`;
-
-res.json({
-  success: true,
-  previewUrl
-});
-
+    res.json({
+      success: true,
+      previewUrl
+    });
 
   } catch (err) {
     console.error("Certificate Preview Error:", err);
     res.status(500).json({ message: err.message });
   }
 };
-
 
 
 
@@ -1460,36 +1461,75 @@ exports.updateStudent = async (req, res) => {
   try {
     const pool = await connectDB();
     const studentId = req.params.id;
-    const keys = Object.keys(req.body);
+
     const request = pool.request();
-    keys.forEach(k => request.input(k, req.body[k]));
+    let keys = Object.keys(req.body);
+
+    /* ================= DATE FIX ================= */
+
+    if (req.body.Dob) {
+      request.input("Dob", new Date(req.body.Dob));
+    }
+
+    if (req.body.DateOfJoining) {
+      request.input("DateOfJoining", new Date(req.body.DateOfJoining));
+    }
+
+    /* ================= NORMAL FIELDS ================= */
+
+    keys.forEach(k => {
+      if (k !== "Dob" && k !== "DateOfJoining") {
+        request.input(k, req.body[k]);
+      }
+    });
+
     request.input("id", studentId);
 
-    // If new photo uploaded
+    /* ================= FILE HANDLING ================= */
+
     if (req.files?.profile) {
       const ext = path.extname(req.files.profile[0].originalname);
       const fileName = `student_${studentId}${ext}`;
-      fs.writeFileSync(path.join(profileDir, fileName), req.files.profile[0].buffer);
+
+      fs.writeFileSync(
+        path.join(profileDir, fileName),
+        req.files.profile[0].buffer
+      );
+
       request.input("ProfileImage", `~/images/UserProfileImages/ThumbImages/${fileName}`);
       keys.push("ProfileImage");
     }
 
-    // If new document uploaded
     if (req.files?.document) {
       const ext = path.extname(req.files.document[0].originalname);
       const fileName = `student_${studentId}${ext}`;
-      fs.writeFileSync(path.join(documentDir, fileName), req.files.document[0].buffer);
+
+      fs.writeFileSync(
+        path.join(documentDir, fileName),
+        req.files.document[0].buffer
+      );
+
       request.input("DocumentImage", `~/images/UserDocumentImages/${fileName}`);
       keys.push("DocumentImage");
     }
 
-    await request.query(`UPDATE dbo.StudentRegistration SET ${keys.map(k => `${k}=@${k}`).join(",")} WHERE StudentId=@id`);
+    /* ================= FINAL QUERY ================= */
+
+    const updateFields = keys.map(k => `${k}=@${k}`).join(",");
+
+    await request.query(`
+      UPDATE dbo.StudentRegistration 
+      SET ${updateFields}
+      WHERE StudentId=@id
+    `);
+
     res.json({ message: "Student Updated Successfully" });
+
   } catch (err) {
+    console.error("UPDATE STUDENT ERROR:", err);
     res.status(500).json({ message: err.message });
   }
 };
-
 exports.deleteStudentFile = async (req, res) => {
   try {
     const studentId = req.params.id;

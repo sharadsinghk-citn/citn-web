@@ -13,6 +13,7 @@ interface StudentProfile {
   StudentLastName: string;
   Gender: string;
   Dob: string;
+  DateOfJoining: string;
   Religion: string;
   Caste: string;
   FathersName: string;
@@ -390,6 +391,9 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
     StudentLastName: student.StudentLastName || "",
     Gender: student.Gender || "",
     Dob: student.Dob ? student.Dob.split("T")[0] : "",
+    DateOfJoining: student.DateOfJoining
+  ? student.DateOfJoining.split("T")[0]
+  : "",
     Religion: student.Religion || "",
     Caste: student.Caste || "",
     FathersName: student.FathersName || "",
@@ -831,6 +835,19 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
                 <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth *</label>
                 <input type="date" name="Dob" value={formData.Dob} onChange={handleChange} className={inputCls} required />
               </div>
+              <div>
+  <label className="block text-sm font-medium text-gray-700 mb-1">
+    Date of Joining *
+  </label>
+  <input
+    type="date"
+    name="DateOfJoining"
+    value={formData.DateOfJoining}
+    onChange={handleChange}
+    className={inputCls}
+    required
+  />
+</div>
 
               {[
                 { label: "Religion", name: "Religion" },
