@@ -40,6 +40,7 @@ interface FormData {
   StudentLastName: string;
   Gender: string;
   Dob: string;
+  DateOfJoining: string;
   Religion: string;
   Caste: string;
   FathersName: string;
@@ -400,6 +401,7 @@ export default function AddStudentPage() {
     StudentLastName: "",
     Gender: "",
     Dob: new Date().toISOString().split("T")[0],
+    DateOfJoining: new Date().toISOString().split("T")[0],
     Religion: "",
     Caste: "",
     FathersName: "",
@@ -568,14 +570,37 @@ export default function AddStudentPage() {
           `Student added successfully!\nUsername: ${data.username}\nInitial Password: ${data.initialPassword}`,
           { autoClose: 10000 }
         );
-        setFormData({
-          StudInitialCodeId: "", RegistrationNumber: "", StudentFirstName: "", StudentLastName: "",
-          Gender: "", Dob: new Date().toISOString().split("T")[0], Religion: "", Caste: "",
-          FathersName: "", FathersMobileNo: "", MothersName: "", MothersMobileNo: "", BranchName: "",
-          Address: "", City: "", State: "", Country: "India", Pincode: "", ContactNo: "",
-          EmailId: "", HighestQualification: "", QualificationYear: "", Percentage: "",
-          RegistratoinFee: "0", ReferenceBy: "", Status: "1", Active: "1", CourseIds: [],
-        });
+    setFormData({
+  StudInitialCodeId: "",
+  RegistrationNumber: "",
+  StudentFirstName: "",
+  StudentLastName: "",
+  Gender: "",
+  Dob: new Date().toISOString().split("T")[0],
+  DateOfJoining: new Date().toISOString().split("T")[0],
+  Religion: "",
+  Caste: "",
+  FathersName: "",
+  FathersMobileNo: "",
+  MothersName: "",
+  MothersMobileNo: "",
+  BranchName: "",
+  Address: "",
+  City: "",
+  State: "",
+  Country: "India",
+  Pincode: "",
+  ContactNo: "",
+  EmailId: "",
+  HighestQualification: "",
+  QualificationYear: "",
+  Percentage: "",
+  RegistratoinFee: "0",
+  ReferenceBy: "",
+  Status: "1",
+  Active: "1",
+  CourseIds: [],
+});
         setSelectedCourses([]);
         setProfilePreview(null);
         setDocumentPreview(null);
@@ -819,6 +844,19 @@ export default function AddStudentPage() {
               <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth *</label>
               <input type="date" name="Dob" value={formData.Dob} onChange={handleChange} className={inputCls} required />
             </div>
+            <div>
+  <label className="block text-sm font-medium text-gray-700 mb-1">
+    Date of Joining *
+  </label>
+  <input
+    type="date"
+    name="DateOfJoining"
+    value={formData.DateOfJoining}
+    onChange={handleChange}
+    className={inputCls}
+    required
+  />
+</div>
             {[
               { label: "Religion", name: "Religion" },
               { label: "Caste", name: "Caste" },

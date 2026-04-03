@@ -1267,6 +1267,7 @@ exports.addStudent = async (req, res) => {
       StudentLastName,
       RegistrationNumber,
       Dob,
+      DateOfJoining,
       Gender,
       Religion,
       Caste,
@@ -1333,6 +1334,7 @@ exports.addStudent = async (req, res) => {
       .input("RegistrationNumber", RegistrationNumber.trim())
       .input("Gender", Gender || null)
       .input("Dob", new Date(Dob))
+      .input("DateOfJoining", DateOfJoining ? new Date(DateOfJoining) : new Date())
       .input("Religion", Religion || null)
       .input("Caste", Caste || null)
       .input("FathersName", FathersName || null)
@@ -1364,7 +1366,7 @@ exports.addStudent = async (req, res) => {
         (@StudentFirstName, @StudentLastName, @RegistrationNumber, @Gender, @Dob, @Religion, @Caste,
          @FathersName, @FathersMobileNo, @MothersName, @MothersMobileNo, @BranchName, @Address, @City,
          @State, @Country, @Pincode, @ContactNo, @HighestQualification, @QualificationYear, @Percentage,
-         @RegistratoinFee, @ProfileImage, @DocumentImage, @ReferenceBy, @Status, 1, 1, GETDATE());
+         @RegistratoinFee, @ProfileImage, @DocumentImage, @ReferenceBy, @Status, 1, 1, @DateOfJoining);
 
         SELECT SCOPE_IDENTITY() as StudentId;
       `);
@@ -1373,12 +1375,9 @@ exports.addStudent = async (req, res) => {
 
     // 2. Generate login for student (RegistrationNumber = username, DOB = initial password)
     const d = new Date(Dob);
-    const passwordPlain =
-      ("0" + d.getDate()).slice(-2) +
-      ("0" + (d.getMonth() + 1)).slice(-2) +
-      d.getFullYear();
+const passwordPlain = moment(Dob).format("DDMMYYYY");
 
-    const passwordHash = await bcrypt.hash(passwordPlain, 10);
+const passwordHash = await bcrypt.hash(passwordPlain, 10);
 
     await pool.request()
       .input("UserName", RegistrationNumber.trim())
