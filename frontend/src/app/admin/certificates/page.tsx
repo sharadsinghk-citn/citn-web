@@ -20,7 +20,8 @@ export default function CertificateGenerationPage() {
     courseId: "",
     grade: "A",
     dateOfJoining: "",
-    issueDate: new Date().toISOString().split("T")[0],
+    completionDate: "", // ✅ NEW
+    issueDate: new Date().toISOString().split("T")[0], // printing date
     type: "basic",
   });
 
@@ -48,6 +49,7 @@ export default function CertificateGenerationPage() {
     }
 
     const q = searchQuery.toLowerCase();
+
     setFilteredStudents(
       students.filter((s) =>
         `${s.StudentFirstName} ${s.StudentLastName} ${s.RegistrationNumber}`
@@ -57,173 +59,223 @@ export default function CertificateGenerationPage() {
     );
   }, [searchQuery, students]);
 
-const onStudentSelect = async (id: string) => {
-  const student = students.find((s) => s.StudentId == id);
-  setSelectedStudent(student);
+  const onStudentSelect = async (id: string) => {
+    const student = students.find((s) => s.StudentId == id);
+    setSelectedStudent(student);
 
-  setFormData((prev) => ({
-    ...prev,
-    studentId: id,
-    courseId: "",
-    // DO NOT change dateOfJoining here
-  }));
+    setFormData((prev) => ({
+      ...prev,
+      studentId: id,
+      courseId: "",
+    }));
 
-  try {
-    const res = await fetch(`/api/admin/students/courses/${id}`);
-    const data = await res.json();
+    try {
+      const res = await fetch(`/api/admin/students/courses/${id}`);
+      const data = await res.json();
+      setStudentCourses(data);
+    } catch {
+      toast.error("Could not load courses");
+    }
+  };
 
-    setStudentCourses(data);
+  const onCourseSelect = (courseId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      courseId,
+    }));
+  };
 
-  } catch {
-    toast.error("Could not load courses");
-  }
-};
-
-const onCourseSelect = (courseId: string) => {
-  setFormData((prev) => ({
-    ...prev,
-    courseId: courseId
-    // DO NOT modify dateOfJoining here
-  }));
-};
-
-
-
-
-
-
-const handleChange = (e: any) => {
+  const handleChange = (e: any) => {
     setFormData({
-        ...formData,
-        [e.target.name]: e.target.value,
+      ...formData,
+      [e.target.name]: e.target.value,
     });
-};
+  };
 
-const generatePreview = async () => {
-  if (!formData.studentId || !formData.courseId) {
-    toast.error("Select student and course");
-    return;
-  }
-
-  try {
-    console.log("Final Form Data:", formData);
-
-    const res = await fetch("/api/admin/certificate/create", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(formData),
-    });
-
-    if (!res.ok) throw new Error("Failed to generate");
-
-    const data = await res.json();
-
-    if (data.previewUrl) {
-      window.open(data.previewUrl, "_blank");
-    } else {
-      toast.error("Preview URL not received");
+  const generatePreview = async () => {
+    if (!formData.studentId || !formData.courseId) {
+      toast.error("Select student and course");
+      return;
     }
 
-  } catch (err) {
-    toast.error("Preview failed");
-  }
-};
+    if (!formData.completionDate) {
+      toast.error("Please select completion date");
+      return;
+    }
 
-return (
+    try {
+      const res = await fetch("/api/admin/certificate/create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (!res.ok) throw new Error("Failed");
+
+      const data = await res.json();
+
+      if (data.previewUrl) {
+        window.open(data.previewUrl, "_blank");
+      } else {
+        toast.error("Preview not received");
+      }
+    } catch {
+      toast.error("Preview failed");
+    }
+  };
+
+  return (
     <div className="max-w-5xl mx-auto p-6 space-y-6">
+
+      {/* HEADER */}
       <div className="flex items-center gap-3">
         <button onClick={() => router.back()}>
           <ArrowLeft />
         </button>
-        <h1 className="text-2xl font-bold">Certificate Generation</h1>
+        <h1 className="text-2xl font-bold">
+          Certificate Generation Panel
+        </h1>
       </div>
 
       <div className="bg-white p-6 rounded-xl border space-y-6">
+
+        {/* SEARCH */}
         <div>
+          <label className="block mb-1 font-medium">
+            Search Student
+          </label>
           <input
-            placeholder="Search student..."
+            placeholder="Enter name or registration number"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="border p-3 w-full rounded"
           />
         </div>
 
-        <select
-          value={formData.studentId}
-          onChange={(e) => onStudentSelect(e.target.value)}
-          className="border p-3 w-full rounded"
+        {/* STUDENT SELECT */}
+        <div>
+          <label className="block mb-1 font-medium">
+            Select Student
+          </label>
+          <select
+            value={formData.studentId}
+            onChange={(e) => onStudentSelect(e.target.value)}
+            className="border p-3 w-full rounded"
           >
-          <option>Select Student</option>
-          {filteredStudents.map((s) => (
+            <option value="">-- Select Student --</option>
+            {filteredStudents.map((s) => (
               <option key={s.StudentId} value={s.StudentId}>
-              {s.StudentFirstName} {s.StudentLastName} - {s.RegistrationNumber}
-            </option>
-          ))}
-        </select>
+                {s.StudentFirstName} {s.StudentLastName} - {s.RegistrationNumber}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {selectedStudent && (
           <>
-<select
-  name="courseId"
-  value={formData.courseId}
-  onChange={(e) => onCourseSelect(e.target.value)}
+            {/* COURSE */}
+            <div>
+              <label className="block mb-1 font-medium">
+                Select Course
+              </label>
+              <select
+                value={formData.courseId}
+                onChange={(e) => onCourseSelect(e.target.value)}
+                className="border p-3 w-full rounded"
+              >
+                <option value="">-- Select Course --</option>
+                {studentCourses.map((c) => (
+                  <option key={c.CourseId} value={c.CourseId}>
+                    {c.CourseName}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-              className="border p-3 w-full rounded"
-            >
-              <option>Select Course</option>
-              {studentCourses.map((c) => (
-                <option key={c.CourseId} value={c.CourseId}>
-                  {c.CourseName}
-                </option>
-              ))}
-            </select>
+            {/* GRADE */}
+            <div>
+              <label className="block mb-1 font-medium">
+                Grade
+              </label>
+              <select
+                name="grade"
+                value={formData.grade}
+                onChange={handleChange}
+                className="border p-3 w-full rounded"
+              >
+                {grades.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </div>
 
-            <select
-              name="grade"
-              value={formData.grade}
-              onChange={handleChange}
-              className="border p-3 w-full rounded"
-            >
-              {grades.map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
+            {/* DATE OF JOINING */}
+            <div>
+              <label className="block mb-1 font-medium">
+                Date of Joining
+              </label>
+              <input
+                type="date"
+                name="dateOfJoining"
+                value={formData.dateOfJoining}
+                onChange={handleChange}
+                className="border p-3 w-full rounded"
+              />
+            </div>
 
-            <input
-              type="date"
-              name="dateOfJoining"
-              value={formData.dateOfJoining}
-              onChange={handleChange}
-              className="border p-3 w-full rounded"
-            />
+            {/* COMPLETION DATE */}
+            <div>
+              <label className="block mb-1 font-medium">
+                Course Completion Date
+              </label>
+              <input
+                type="date"
+                name="completionDate"
+                value={formData.completionDate}
+                onChange={handleChange}
+                className="border p-3 w-full rounded"
+              />
+            </div>
 
-            <input
-              type="date"
-              name="issueDate"
-              value={formData.issueDate}
-              onChange={handleChange}
-              className="border p-3 w-full rounded"
-            />
+            {/* ISSUE DATE */}
+            <div>
+              <label className="block mb-1 font-medium">
+                Certificate Issue / Print Date
+              </label>
+              <input
+                type="date"
+                name="issueDate"
+                value={formData.issueDate}
+                onChange={handleChange}
+                className="border p-3 w-full rounded"
+              />
+            </div>
 
-<select
-  name="type"
-  value={formData.type}
-  onChange={handleChange}
-  className="border p-3 w-full rounded"
->
-  <option value="basic">Basic Certificate</option>
-  <option value="account">Accounts Certificate</option>
-  <option value="diploma">Diploma Certificate</option>
-</select>
+            {/* TYPE */}
+            <div>
+              <label className="block mb-1 font-medium">
+                Certificate Type
+              </label>
+              <select
+                name="type"
+                value={formData.type}
+                onChange={handleChange}
+                className="border p-3 w-full rounded"
+              >
+                <option value="basic">Basic Certificate</option>
+                <option value="account">Accounts Certificate</option>
+                <option value="diploma">Diploma Certificate</option>
+              </select>
+            </div>
 
-
+            {/* BUTTON */}
             <button
               onClick={generatePreview}
               className="bg-black text-white px-6 py-3 rounded flex items-center gap-2"
             >
-              <FileText /> Preview & Download
+              <FileText /> Preview & Download Certificate
             </button>
           </>
         )}

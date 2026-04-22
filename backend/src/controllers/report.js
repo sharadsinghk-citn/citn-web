@@ -230,14 +230,14 @@ exports.generateStudentFullReportPDF = async (req, res) => {
       if (section === "registration") {
         /* Full layout mirroring the CITN registration form */
         const fields = [
-          ["Joining Date",       student.RegistrationDate ? new Date(student.RegistrationDate).toLocaleDateString("en-IN") : "-"],
+          ["Joining Date",       student.CreatedOn ? new Date(student.CreatedOn).toLocaleDateString("en-IN") : "-"],
           ["Course Title",       "-"],   /* populated from courses if needed */
           ["Father's Name",      student.FathersName  || "-"],
           ["Mother's Name",      student.MothersName  || "-"],
           ["Date of Birth",      student.Dob ? new Date(student.Dob).toLocaleDateString("en-IN") : "-"],
           ["Gender",             student.Gender       || "-"],
           ["Mobile Number",      student.ContactNo    || "-"],
-          ["Residence No",       student.ResidenceNo  || "-"],
+          ["Residence No",       student.FathersMobileNo  || "-"],
           ["E-mail",             student.EmailId      || "-"],
           ["Qualification",      student.Qualification || "-"],
           ["Aadhar No",          student.AadharNo     || "-"],
@@ -400,12 +400,10 @@ exports.generateStudentFullReportPDF = async (req, res) => {
          .text("Registration No.:", L + 10, y + 10)
          .text("Date:", L + 280, y + 10)
          .text("Mode of Payment:", L + 10, y + 26)
-         .text("Total Fee:", L + 280, y + 26)
-         .text("Course Completed On:", L + 10, y + 42);
 
       doc.font("Helvetica").fontSize(9)
          .text(student.RegistrationNumber || "-",  L + 110, y + 10)
-         .text(student.RegistrationDate ? new Date(student.RegistrationDate).toLocaleDateString("en-IN") : "-", L + 310, y + 10);
+         .text(student.CreatedOn ? new Date(student.CreatedOn).toLocaleDateString("en-IN") : "-", L + 310, y + 10);
 
       y += 85;
 

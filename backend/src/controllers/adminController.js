@@ -250,8 +250,7 @@ exports.bulkDeleteTableData = async (req, res) => {
 
 exports.previewCertificate = async (req, res) => {
   try {
-    const { studentId, courseId, grade, dateOfJoining, issueDate, type } = req.body;
-
+    const { studentId, courseId, grade, dateOfJoining, completionDate, issueDate, type } = req.body;
     const pool = await connectDB();
 
     // ✅ Helper function (GLOBAL CAPS)
@@ -318,8 +317,8 @@ exports.previewCertificate = async (req, res) => {
         ? moment(dateOfJoining).format("DD-MM-YYYY")
         : "",
 
-      COMPLETE_DATE: issueDate
-        ? moment(issueDate).format("DD-MM-YYYY")
+      COMPLETE_DATE: completionDate
+        ? moment(completionDate).format("DD-MM-YYYY")
         : "",
 
       CURRENT_DATE: issueDate
@@ -1376,9 +1375,9 @@ exports.addStudent = async (req, res) => {
 
     // 2. Generate login for student (RegistrationNumber = username, DOB = initial password)
     const d = new Date(Dob);
-const passwordPlain = moment(Dob).format("DDMMYYYY");
+    const passwordPlain = moment(Dob).format("DDMMYYYY");
 
-const passwordHash = await bcrypt.hash(passwordPlain, 10);
+    const passwordHash = await bcrypt.hash(passwordPlain, 10);
 
     await pool.request()
       .input("UserName", RegistrationNumber.trim())
@@ -1454,9 +1453,6 @@ exports.getStudents = async (req, res) => {
 };
 
 
-
-
-
 exports.updateStudent = async (req, res) => {
   try {
     const pool = await connectDB();
@@ -1471,14 +1467,19 @@ exports.updateStudent = async (req, res) => {
       request.input("Dob", new Date(req.body.Dob));
     }
 
+    // 🔥 USE CreatedOn instead of DateOfJoining
     if (req.body.DateOfJoining) {
-      request.input("DateOfJoining", new Date(req.body.DateOfJoining));
+      request.input("CreatedOn", new Date(req.body.DateOfJoining));
+      keys.push("CreatedOn");
     }
+
+    // ❌ Remove invalid column
+    keys = keys.filter(k => k !== "DateOfJoining");
 
     /* ================= NORMAL FIELDS ================= */
 
     keys.forEach(k => {
-      if (k !== "Dob" && k !== "DateOfJoining") {
+      if (k !== "Dob" && k !== "CreatedOn") {
         request.input(k, req.body[k]);
       }
     });
@@ -1515,7 +1516,9 @@ exports.updateStudent = async (req, res) => {
 
     /* ================= FINAL QUERY ================= */
 
-    const updateFields = keys.map(k => `${k}=@${k}`).join(",");
+    const updateFields = [...new Set(keys)]
+      .map(k => `${k}=@${k}`)
+      .join(",");
 
     await request.query(`
       UPDATE dbo.StudentRegistration 
