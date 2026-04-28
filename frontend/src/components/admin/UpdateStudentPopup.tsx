@@ -391,8 +391,8 @@ export default function UpdateStudentPopup({ student, onClose, onSuccess }: Upda
     StudentLastName: student.StudentLastName || "",
     Gender: student.Gender || "",
     Dob: student.Dob ? student.Dob.split("T")[0] : "",
-    DateOfJoining: student.DateOfJoining
-  ? student.DateOfJoining.split("T")[0]
+DateOfJoining: (student.DateOfJoining || (student as any).CreatedOn)
+  ? (student.DateOfJoining || (student as any).CreatedOn).split("T")[0]
   : "",
     Religion: student.Religion || "",
     Caste: student.Caste || "",
