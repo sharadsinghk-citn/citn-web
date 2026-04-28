@@ -284,6 +284,8 @@ exports.previewCertificate = async (req, res) => {
     let templateFile = "certificate_template.docx";
     if (type === "account") templateFile = "accountcert_template.docx";
     if (type === "diploma") templateFile = "diploma_template.docx";
+    if (type === "diploma_with_image") templateFile = "diploma_template_image.docx";
+    if (type === "certificate_with_image") templateFile = "certificate_template_image.docx";
 
     const templatePath = path.join(
       __dirname,

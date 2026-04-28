@@ -267,6 +267,8 @@ export default function CertificateGenerationPage() {
                 <option value="basic">Basic Certificate</option>
                 <option value="account">Accounts Certificate</option>
                 <option value="diploma">Diploma Certificate</option>
+                <option value="diploma_with_image">Diploma Certificate With Image</option>
+                <option value="certificate_with_image">Certificate With Image</option>
               </select>
             </div>
 
