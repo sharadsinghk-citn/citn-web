@@ -125,18 +125,38 @@ exports.generateStudentFullReportPDF = async (req, res) => {
     }
 
     /* table row — array of { text, width } */
-    function tableRow(cells, rowH, bold = false) {
-      let cx = L;
-      cells.forEach(cell => {
-        doc.rect(cx, y, cell.width, rowH).stroke();
-        doc.font(bold ? "Helvetica-Bold" : "Helvetica")
-           .fontSize(9)
-           .text(String(cell.text ?? "-"), cx + 4, y + (rowH - 9) / 2,
-                 { width: cell.width - 8, lineBreak: false, ellipsis: true });
-        cx += cell.width;
-      });
-      y += rowH;
-    }
+    function tableRow(cells, minRowH = 20, bold = false) {
+  let cx = L;
+
+  // 🔥 Calculate max height needed
+  let maxHeight = minRowH;
+
+  cells.forEach(cell => {
+    const textHeight = doc.heightOfString(String(cell.text ?? "-"), {
+      width: cell.width - 8,
+    });
+    maxHeight = Math.max(maxHeight, textHeight + 8);
+  });
+
+  // 🔥 Page break check with dynamic height
+  ensurePage(maxHeight);
+
+  // 🔥 Draw cells
+  cells.forEach(cell => {
+    doc.rect(cx, y, cell.width, maxHeight).stroke();
+
+    doc.font(bold ? "Helvetica-Bold" : "Helvetica")
+       .fontSize(9)
+       .text(String(cell.text ?? "-"), cx + 4, y + 4, {
+         width: cell.width - 8,
+         align: "left",
+       });
+
+    cx += cell.width;
+  });
+
+  y += maxHeight;
+}
 
     /* add page if needed */
     function ensurePage(needed) {
@@ -343,17 +363,6 @@ exports.generateStudentFullReportPDF = async (req, res) => {
           ], 20);
         });
 
-        /* exam date + checked-by detail below table */
-        y += 6;
-        marks.forEach(m => {
-          ensurePage(14);
-          doc.font("Helvetica").fontSize(8)
-             .text(
-               `${m.ExamName || "Exam"}  |  Date: ${m.ExamDate ? new Date(m.ExamDate).toLocaleDateString("en-IN") : "-"}  |  Checked By: ${m.CheckedBy || "-"}`,
-               L + 5, y
-             );
-          y += 13;
-        });
       }
       y += 10;
     }
@@ -423,7 +432,7 @@ exports.generateStudentFullReportPDF = async (req, res) => {
     y += 6;
     doc.font("Helvetica-Oblique").fontSize(7)
        .text(
-         "This is a system generated document. For any queries please contact CITN Office.  |  Ph: 9911011767  |  www.citn.edu.in",
+         "This is a system generated document. For any queries please contact CITN Office.  |  Ph: 9911011767  |  www.citn.in",
          L, y, { width: W, align: "center" }
        );
 

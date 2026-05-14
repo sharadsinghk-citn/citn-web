@@ -176,7 +176,7 @@ doc.font("Helvetica-Bold").fontSize(9)
 /* DISCLAIMER (BOTTOM CENTER) */
 doc.font("Helvetica-Oblique").fontSize(7)
   .text(
-    "For any queries, please contact CITN Administration:\nPhone: +91 9911011767 | Email: info@citn.edu.in | Website: www.citn.edu.in",
+    "For any queries, please contact CITN Administration:\nPhone: +91 9911011767 | Email: info@citn.in | Website: www.citn.in",
     x + 10,
     signY + 25,   // below signature
     {
