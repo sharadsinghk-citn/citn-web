@@ -1292,17 +1292,36 @@ exports.addStudent = async (req, res) => {
       DocumentImage,
       ReferenceBy,
       Status,
-      courseId // optional course assign by admin
+      courseId
     } = req.body;
 
     if (!StudentFirstName || !RegistrationNumber || !Dob) {
-      return res.status(400).json({ message: "StudentFirstName, RegistrationNumber & DOB are required" });
+      return res.status(400).json({
+        message: "StudentFirstName, RegistrationNumber & DOB are required"
+      });
+    }
+
+    const registrationNumber = RegistrationNumber.trim();
+
+    // Check duplicate Registration Number
+    const existingStudent = await pool.request()
+      .input("RegistrationNumber", registrationNumber)
+      .query(`
+        SELECT TOP 1 StudentId
+        FROM dbo.StudentRegistration
+        WHERE RegistrationNumber = @RegistrationNumber
+      `);
+
+    if (existingStudent.recordset.length > 0) {
+      return res.status(409).json({
+        message: "Registration number already used."
+      });
     }
 
     let profilePath = null;
     let documentPath = null;
 
-    // ✅ PROFILE IMAGE
+    // PROFILE IMAGE
     if (req.files?.profile) {
       const ext = path.extname(req.files.profile[0].originalname);
       const fileName = `student_${Date.now()}${ext}`;
@@ -1315,7 +1334,7 @@ exports.addStudent = async (req, res) => {
       profilePath = `~/images/UserProfileImages/ThumbImages/${fileName}`;
     }
 
-    // ✅ DOCUMENT IMAGE
+    // DOCUMENT IMAGE
     if (req.files?.document) {
       const ext = path.extname(req.files.document[0].originalname);
       const fileName = `student_doc_${Date.now()}${ext}`;
@@ -1328,12 +1347,11 @@ exports.addStudent = async (req, res) => {
       documentPath = `~/images/UserDocumentImages/${fileName}`;
     }
 
-
-    // 1. Insert student into StudentRegistration with ALL fields
+    // Insert Student
     const insertResult = await pool.request()
       .input("StudentFirstName", StudentFirstName)
       .input("StudentLastName", StudentLastName || null)
-      .input("RegistrationNumber", RegistrationNumber.trim())
+      .input("RegistrationNumber", registrationNumber)
       .input("Gender", Gender || null)
       .input("Dob", new Date(Dob))
       .input("DateOfJoining", DateOfJoining ? new Date(DateOfJoining) : new Date())
@@ -1360,59 +1378,150 @@ exports.addStudent = async (req, res) => {
       .input("Status", Status || null)
       .query(`
         INSERT INTO dbo.StudentRegistration
-        (StudentFirstName, StudentLastName, RegistrationNumber, Gender, Dob, Religion, Caste,
-         FathersName, FathersMobileNo, MothersName, MothersMobileNo, BranchName, Address, City,
-         State, Country, Pincode, ContactNo, HighestQualification, QualificationYear, Percentage,
-         RegistratoinFee, ProfileImage, DocumentImage, ReferenceBy, Status, Active, CreatedBy, CreatedOn)
+        (
+          StudentFirstName,
+          StudentLastName,
+          RegistrationNumber,
+          Gender,
+          Dob,
+          Religion,
+          Caste,
+          FathersName,
+          FathersMobileNo,
+          MothersName,
+          MothersMobileNo,
+          BranchName,
+          Address,
+          City,
+          State,
+          Country,
+          Pincode,
+          ContactNo,
+          HighestQualification,
+          QualificationYear,
+          Percentage,
+          RegistratoinFee,
+          ProfileImage,
+          DocumentImage,
+          ReferenceBy,
+          Status,
+          Active,
+          CreatedBy,
+          CreatedOn
+        )
         VALUES
-        (@StudentFirstName, @StudentLastName, @RegistrationNumber, @Gender, @Dob, @Religion, @Caste,
-         @FathersName, @FathersMobileNo, @MothersName, @MothersMobileNo, @BranchName, @Address, @City,
-         @State, @Country, @Pincode, @ContactNo, @HighestQualification, @QualificationYear, @Percentage,
-         @RegistratoinFee, @ProfileImage, @DocumentImage, @ReferenceBy, @Status, 1, 1, @DateOfJoining);
+        (
+          @StudentFirstName,
+          @StudentLastName,
+          @RegistrationNumber,
+          @Gender,
+          @Dob,
+          @Religion,
+          @Caste,
+          @FathersName,
+          @FathersMobileNo,
+          @MothersName,
+          @MothersMobileNo,
+          @BranchName,
+          @Address,
+          @City,
+          @State,
+          @Country,
+          @Pincode,
+          @ContactNo,
+          @HighestQualification,
+          @QualificationYear,
+          @Percentage,
+          @RegistratoinFee,
+          @ProfileImage,
+          @DocumentImage,
+          @ReferenceBy,
+          @Status,
+          1,
+          1,
+          @DateOfJoining
+        );
 
-        SELECT SCOPE_IDENTITY() as StudentId;
+        SELECT SCOPE_IDENTITY() AS StudentId;
       `);
 
     const studentId = insertResult.recordset[0].StudentId;
 
-    // 2. Generate login for student (RegistrationNumber = username, DOB = initial password)
-    const d = new Date(Dob);
+    // Create Login
     const passwordPlain = moment(Dob).format("DDMMYYYY");
-
     const passwordHash = await bcrypt.hash(passwordPlain, 10);
 
     await pool.request()
-      .input("UserName", RegistrationNumber.trim())
+      .input("UserName", registrationNumber)
       .input("Password", passwordHash)
       .input("StudentId", studentId)
       .query(`
         INSERT INTO dbo.UserDetail
-        (UserName, Password, UserTypeId, Active, CreatedBy, CreatedOn, StudentId)
-        VALUES (@UserName, @Password, 3, 1, 1, GETDATE(), @StudentId);
+        (
+          UserName,
+          Password,
+          UserTypeId,
+          Active,
+          CreatedBy,
+          CreatedOn,
+          StudentId
+        )
+        VALUES
+        (
+          @UserName,
+          @Password,
+          3,
+          1,
+          1,
+          GETDATE(),
+          @StudentId
+        );
       `);
 
-    // 3. Assign course to student (only admin can do it, optional during registration)
+    // Assign Course
     if (courseId) {
       await pool.request()
         .input("StudentId", studentId)
         .input("CourseId", courseId)
         .query(`
-          INSERT INTO dbo.StudentCourseMap (StudentId, CourseId, Active, AssignedOn)
-          VALUES (@StudentId, @CourseId, 1, GETDATE());
+          INSERT INTO dbo.StudentCourseMap
+          (
+            StudentId,
+            CourseId,
+            Active,
+            AssignedOn
+          )
+          VALUES
+          (
+            @StudentId,
+            @CourseId,
+            1,
+            GETDATE()
+          );
         `);
     }
 
-    // 4. Final response
     res.json({
       message: "Student registered & login created",
       studentId,
-      username: RegistrationNumber,
+      username: registrationNumber,
       initialPassword: passwordPlain,
       courseAssigned: !!courseId
     });
 
   } catch (err) {
-    res.status(500).json({ message: "Server error", error: err.message });
+    console.error("Add Student Error:", err);
+
+    if (err.number === 2627 || err.number === 2601) {
+      return res.status(409).json({
+        message: "Registration number already used."
+      });
+    }
+
+    res.status(500).json({
+      message: "Server error",
+      error: err.message
+    });
   }
 };
 exports.getStudents = async (req, res) => {
