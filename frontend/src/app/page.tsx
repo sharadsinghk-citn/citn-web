@@ -5,6 +5,7 @@ import CourseShowcase from "@/components/CourseShowcase";
 import DarkCTA from "@/components/DarkCTA";
 import StatCounter from "@/components/StatCounter";
 import PromoBanner from "@/components/PromoBanner";
+import GalleryCollage from "@/components/GalleryCollage";
 import SocialFeed from "@/components/SocialFeed";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
@@ -144,6 +145,8 @@ export default function Home() {
           </Stagger>
         </div>
       </section>
+
+      <GalleryCollage />
 
       <SocialFeed placement="homepage" title="From CITN" />
 

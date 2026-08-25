@@ -972,12 +972,12 @@ exports.publicSocial = async (req, res) => {
       .input("placement", placement)
       .query(`
         SELECT SocialId, Platform, ContentType, Url, ExternalId, Title, Caption,
-               ThumbnailUrl, Placement, Featured, DisplayOrder, PublishDate
+               ThumbnailUrl, Placement, Featured, DisplayOrder, PublishDate, CreatedOn
         FROM dbo.CmsSocialPost
         WHERE Active=1 AND Published=1
           AND (Placement=@placement OR Placement='both')
           AND (PublishDate IS NULL OR PublishDate <= GETDATE())
-        ORDER BY DisplayOrder, SocialId DESC
+        ORDER BY Featured DESC, DisplayOrder, SocialId DESC
       `);
     res.json(result.recordset);
   } catch (err) {

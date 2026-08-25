@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -65,11 +66,20 @@ function categorize(list: PublicCourse[]) {
   return buckets;
 }
 
+const mobileLinks = [
+  { href: "/", label: "Home" },
+  { href: "/courses", label: "Courses" },
+  { href: "/about", label: "About" },
+  { href: "/admissions", label: "Admissions" },
+  { href: "/contact", label: "Contact" },
+];
+
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [showCourses, setShowCourses] = useState(false);
   const [activeCategory, setActiveCategory] =
     useState<CourseCategoryKey>("computer-courses");
@@ -82,6 +92,10 @@ export default function Navbar() {
   const headerRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const mobileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -104,10 +118,24 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
+    setOpen(false);
+    setShowCourses(false);
+  }, [pathname]);
+
+  useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   useEffect(() => {
@@ -127,7 +155,13 @@ export default function Navbar() {
       gsap.fromTo(
         el,
         { y: -24, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.55, ease: "power3.out" }
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.55,
+          ease: "power3.out",
+          clearProps: "transform",
+        }
       );
     },
     { scope: headerRef }
@@ -156,8 +190,8 @@ export default function Navbar() {
       if (prefersReducedMotion()) return;
       gsap.fromTo(
         sheet,
-        { x: "-18%", opacity: 0.6 },
-        { x: "0%", opacity: 1, duration: 0.35, ease: "power3.out" }
+        { x: "-16%", opacity: 0.7 },
+        { x: "0%", opacity: 1, duration: 0.32, ease: "power3.out" }
       );
     },
     { dependencies: [open] }
@@ -191,9 +225,102 @@ export default function Navbar() {
     { href: "/", label: "Home" },
     { href: "/about", label: "About" },
     { href: "/admissions", label: "Admissions" },
-    { href: "/gallery", label: "Gallery" },
     { href: "/contact", label: "Contact" },
   ];
+
+  const mobileMenu =
+    mounted && open
+      ? createPortal(
+          <div className="fixed inset-0 z-[200] lg:hidden">
+            <button
+              type="button"
+              aria-label="Close menu"
+              className="absolute inset-0 bg-neutral-950/45"
+              onClick={() => setOpen(false)}
+            />
+            <div
+              ref={mobileRef}
+              className="absolute inset-y-0 left-0 flex h-dvh w-[min(100%,22rem)] flex-col bg-white shadow-[16px_0_40px_rgba(23,23,23,0.18)]"
+            >
+              <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-neutral-200 px-4">
+                <BrandMark compact />
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="p-2 text-neutral-800"
+                  aria-label="Close menu"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                {mobileLinks.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setOpen(false)}
+                    className={`block px-3 py-3 text-base ${
+                      isActive(link.href)
+                        ? "bg-orange-50 font-medium text-orange-700"
+                        : "text-neutral-700 hover:bg-neutral-50"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+
+              <div className="shrink-0 space-y-3 border-t border-neutral-200 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                {!user && (
+                  <Link
+                    href="/login"
+                    onClick={() => setOpen(false)}
+                    className="block border border-neutral-200 px-4 py-3 text-center text-sm font-medium"
+                  >
+                    Login
+                  </Link>
+                )}
+                {user && dashboardHref && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      router.push(dashboardHref);
+                      setOpen(false);
+                    }}
+                    className="flex w-full items-center justify-center gap-2 border border-neutral-200 px-4 py-3 text-sm"
+                  >
+                    <LayoutDashboard size={16} />
+                    Dashboard
+                  </button>
+                )}
+                {user && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await logout();
+                      setOpen(false);
+                      router.push("/login");
+                    }}
+                    className="flex w-full items-center justify-center gap-2 border border-neutral-200 px-4 py-3 text-sm"
+                  >
+                    <LogOut size={16} />
+                    Logout
+                  </button>
+                )}
+                <Link
+                  href="/contact"
+                  onClick={() => setOpen(false)}
+                  className="btn-primary w-full"
+                >
+                  Get Free Counselling
+                </Link>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
     <header
@@ -203,9 +330,12 @@ export default function Navbar() {
       <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
         <div className="flex min-w-0 items-center gap-2">
           <button
+            type="button"
             onClick={() => setOpen(true)}
             className="p-2 text-neutral-800 lg:hidden"
             aria-label="Open menu"
+            aria-expanded={open}
+            aria-controls="mobile-nav"
           >
             <Menu size={20} />
           </button>
@@ -213,22 +343,20 @@ export default function Navbar() {
         </div>
 
         <nav className="hidden items-center gap-1 lg:flex">
-          {links.slice(0, 2).map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`px-3 py-2 text-sm ${
-                isActive(link.href)
-                  ? "font-medium text-orange-700"
-                  : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-950"
-              }`}
-            >
-              {link.label}
-            </Link>
-          ))}
+          <Link
+            href="/"
+            className={`px-3 py-2 text-sm ${
+              isActive("/")
+                ? "font-medium text-orange-700"
+                : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-950"
+            }`}
+          >
+            Home
+          </Link>
 
           <div className="relative courses-menu">
             <button
+              type="button"
               onClick={() => setShowCourses((v) => !v)}
               className={`flex items-center gap-1 px-3 py-2 text-sm ${
                 pathname.startsWith("/courses") || showCourses
@@ -252,6 +380,7 @@ export default function Navbar() {
                   <div className="w-[38%] space-y-1 border-r border-neutral-200 bg-neutral-50 p-3">
                     {categories.map((category) => (
                       <button
+                        type="button"
                         key={category.key}
                         onClick={() => setActiveCategory(category.key)}
                         className={`flex w-full items-center gap-2 px-3 py-3 text-left text-sm ${
@@ -289,6 +418,7 @@ export default function Navbar() {
                       <div className="space-y-1">
                         {courses[activeCategory].map((course) => (
                           <button
+                            type="button"
                             key={course.CourseId}
                             onClick={() => {
                               router.push(`/courses/${course.CourseId}`);
@@ -346,6 +476,7 @@ export default function Navbar() {
             <>
               {dashboardHref && (
                 <button
+                  type="button"
                   onClick={() => router.push(dashboardHref)}
                   className="text-sm text-neutral-600 hover:text-neutral-950"
                 >
@@ -353,6 +484,7 @@ export default function Navbar() {
                 </button>
               )}
               <button
+                type="button"
                 onClick={async () => {
                   await logout();
                   router.push("/login");
@@ -375,86 +507,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      {open && (
-        <div ref={mobileRef} className="fixed inset-0 z-[90] bg-white lg:hidden">
-          <div className="flex h-[72px] items-center justify-between border-b border-neutral-200 px-4">
-            <BrandMark compact />
-            <button
-              onClick={() => setOpen(false)}
-              className="p-2"
-              aria-label="Close menu"
-            >
-              <X size={20} />
-            </button>
-          </div>
-          <nav className="space-y-1 overflow-y-auto px-4 py-4">
-            {[
-              { href: "/", label: "Home" },
-              { href: "/about", label: "About" },
-              { href: "/courses", label: "Courses" },
-              { href: "/admissions", label: "Admissions" },
-              { href: "/gallery", label: "Gallery" },
-              { href: "/contact", label: "Contact" },
-            ].map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setOpen(false)}
-                className={`block px-3 py-3 text-base ${
-                  isActive(link.href)
-                    ? "bg-orange-50 font-medium text-orange-700"
-                    : "text-neutral-700"
-                }`}
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="space-y-3 border-t border-neutral-200 px-4 py-4">
-            {!user && (
-              <Link
-                href="/login"
-                onClick={() => setOpen(false)}
-                className="block border border-neutral-200 px-4 py-3 text-center text-sm font-medium"
-              >
-                Login
-              </Link>
-            )}
-            {user && dashboardHref && (
-              <button
-                onClick={() => {
-                  router.push(dashboardHref);
-                  setOpen(false);
-                }}
-                className="flex w-full items-center justify-center gap-2 border border-neutral-200 px-4 py-3 text-sm"
-              >
-                <LayoutDashboard size={16} />
-                Dashboard
-              </button>
-            )}
-            {user && (
-              <button
-                onClick={async () => {
-                  await logout();
-                  setOpen(false);
-                  router.push("/login");
-                }}
-                className="flex w-full items-center justify-center gap-2 border border-neutral-200 px-4 py-3 text-sm"
-              >
-                <LogOut size={16} />
-                Logout
-              </button>
-            )}
-            <Link
-              href="/contact"
-              onClick={() => setOpen(false)}
-              className="btn-primary w-full"
-            >
-              Get Free Counselling
-            </Link>
-          </div>
-        </div>
-      )}
+      {mobileMenu}
     </header>
   );
 }

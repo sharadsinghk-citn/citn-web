@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import DarkCTA from "@/components/DarkCTA";
+import AboutGallery from "@/components/AboutGallery";
 import SocialFeed from "@/components/SocialFeed";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
@@ -177,33 +178,9 @@ export default function AboutPage() {
         </Stagger>
       </section>
 
-      <SocialFeed placement="about" title="Campus on Instagram" />
+      <AboutGallery />
 
-      <section id="gallery" className="page-wrap scroll-mt-28 pb-8">
-        <Reveal className="flex items-end justify-between gap-4">
-          <h2 className="display-title">Campus gallery</h2>
-          <Link href="/gallery" className="text-sm font-semibold text-orange-700">
-            View gallery
-          </Link>
-        </Reveal>
-        <Stagger className="mt-8 grid gap-4 md:grid-cols-3">
-          {[
-            ["/gallery/classroom1.jpg", "Classroom community"],
-            ["/gallery/lab.jpg", "Computer lab"],
-            ["/gallery/event.jpg", "Campus moment"],
-          ].map(([src, alt]) => (
-            <div key={src} className="overflow-hidden border border-neutral-200">
-              <Image
-                src={src}
-                alt={alt}
-                width={600}
-                height={400}
-                className="h-56 w-full object-cover"
-              />
-            </div>
-          ))}
-        </Stagger>
-      </section>
+      <SocialFeed placement="about" title="From CITN" />
 
       <DarkCTA />
     </main>
