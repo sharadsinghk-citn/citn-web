@@ -1,54 +1,70 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Video, Users, Briefcase, Headphones, FileText, Laptop } from "lucide-react";
-// Enhanced Features Section
+import { GraduationCap, Monitor, Languages, ArrowRight } from "lucide-react";
+import Link from "next/link";
+import SectionHeading from "@/components/SectionHeading";
+
 export default function FeaturesSection() {
-  const features = [
-    { title: "Live Classes", icon: <Video className="w-6 h-6" />, desc: "Interactive offline sessions" },
-    { title: "Recorded Lectures", icon: <Laptop className="w-6 h-6" />, desc: "Access anytime, anywhere" },
-    { title: "Real Projects", icon: <FileText className="w-6 h-6" />, desc: "Hands-on practical experience" },
-    { title: "Internship Support", icon: <Briefcase className="w-6 h-6" />, desc: "Industry exposure" },
-    { title: "Career Guidance", icon: <Users className="w-6 h-6" />, desc: "Personalized career counseling" },
-    { title: "Community Support", icon: <Headphones className="w-6 h-6" />, desc: "24/7 doubt solving" },
+  const tracks = [
+    {
+      title: "Computer courses",
+      desc: "Tally, MS Office, DTP, graphic design, web development and diploma programs.",
+      icon: Monitor,
+      href: "/courses",
+    },
+    {
+      title: "Language programs",
+      desc: "Spoken English and communication training for school, college and working students.",
+      icon: Languages,
+      href: "/courses",
+    },
+    {
+      title: "Academic tuition",
+      desc: "Guided classroom support that builds concepts, confidence and exam readiness.",
+      icon: GraduationCap,
+      href: "/courses",
+    },
   ];
 
   return (
-    <section className="py-20 bg-gray-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center mb-12"
-        >
-          <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-4">
-            What Makes Us <span className="text-amber-500">Special</span>
-          </h2>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-            Experience learning that goes beyond traditional classrooms.
-          </p>
-        </motion.div>
+    <section className="section-pad bg-white">
+      <div className="page-wrap">
+        <SectionHeading
+          eyebrow="Learning tracks"
+          title="Choose the path that"
+          highlight="fits you"
+          description="Three focused streams — so students can pick a course that matches their goal, not a one-size-fits-all catalog."
+        />
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((f, i) => (
+        <div className="mt-10 grid gap-5 md:grid-cols-3 lg:mt-14">
+          {tracks.map((track, i) => (
             <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 20 }}
+              key={track.title}
+              initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
+              transition={{ delay: i * 0.08 }}
               viewport={{ once: true }}
-              className="bg-white p-6 rounded-xl border border-gray-200 hover:border-amber-300 hover:shadow-lg transition-all group"
             >
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-amber-50 rounded-lg group-hover:bg-amber-100 transition-colors">
-                  <div className="text-amber-500">{f.icon}</div>
+              <Link
+                href={track.href}
+                className="surface-card card-lift group flex h-full flex-col p-7"
+              >
+                <div className="mb-6 inline-flex rounded-2xl bg-ink p-3 text-amber-400">
+                  <track.icon className="h-6 w-6" />
                 </div>
-                <div>
-                  <h3 className="text-lg font-bold text-gray-900 mb-2">{f.title}</h3>
-                  <p className="text-gray-600">{f.desc}</p>
-                </div>
-              </div>
+                <h3 className="text-xl font-bold text-ink">{track.title}</h3>
+                <p className="mt-3 flex-1 text-sm leading-relaxed text-stone-600">
+                  {track.desc}
+                </p>
+                <span className="mt-6 inline-flex items-center gap-1 text-sm font-semibold text-amber-600">
+                  Explore courses
+                  <ArrowRight
+                    size={15}
+                    className="transition group-hover:translate-x-1"
+                  />
+                </span>
+              </Link>
             </motion.div>
           ))}
         </div>

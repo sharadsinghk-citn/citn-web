@@ -7,73 +7,61 @@ export default function StatsStrip() {
   const stats = [
     {
       icon: Video,
-      title: "Daily Offline",
-      desc: "Interactive classes",
+      title: "Daily offline",
+      desc: "Interactive classroom sessions",
       value: "100%",
     },
     {
       icon: FileText,
-      title: "Practice Material",
-      desc: "Tests, sample papers & notes",
+      title: "Practice material",
+      desc: "Notes, tests & sample papers",
       value: "1000+",
     },
     {
       icon: Headphones,
-      title: "Doubt Support",
-      desc: "24×7 solving sessions",
+      title: "Doubt support",
+      desc: "Personal doubt-solving help",
       value: "24/7",
     },
     {
       icon: Award,
-      title: "Awards & Recognition",
-      desc: "Aggregated awards",
+      title: "Recognition",
+      desc: "Awards & certified programs",
       value: "20+",
     },
   ];
 
   return (
-    <section className="relative w-full -mt-4 md:-mt-8 z-10">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+    <section className="relative z-10 -mt-6 md:-mt-10">
+      <div className="page-wrap">
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
+          initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
           viewport={{ once: true }}
-          className="bg-white rounded-xl md:rounded-2xl shadow-md p-3 md:p-5 border border-gray-100"
+          className="surface-card grid grid-cols-2 gap-4 p-4 md:grid-cols-4 md:gap-0 md:p-2"
         >
-          {/* 2 COLS ON MOBILE, 4 ON DESKTOP */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
-            {stats.map((item, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.08 }}
-                viewport={{ once: true }}
-                className="flex items-center gap-2 md:gap-4"
-              >
-                <div className="flex-shrink-0">
-                  <div className="p-2 bg-amber-50 rounded-lg">
-                    <item.icon className="h-5 w-5 md:h-7 md:w-7 text-amber-500" />
-                  </div>
+          {stats.map((item, i) => (
+            <motion.div
+              key={item.title}
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.06 }}
+              viewport={{ once: true }}
+              className="flex items-center gap-3 rounded-xl p-3 md:border-r md:border-border md:last:border-r-0 md:p-5"
+            >
+              <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600">
+                <item.icon className="h-5 w-5 md:h-6 md:w-6" />
+              </div>
+              <div>
+                <div className="text-lg font-extrabold text-ink md:text-xl">
+                  {item.value}
                 </div>
-
-                <div>
-                  <div className="text-base md:text-xl font-bold text-gray-900">
-                    {item.value}
-                  </div>
-
-                  <h3 className="text-xs md:text-base font-semibold text-gray-900">
-                    {item.title}
-                  </h3>
-
-                  <p className="hidden md:block text-xs text-gray-600">
-                    {item.desc}
-                  </p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
+                <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+                <p className="hidden text-xs text-stone-500 md:block">{item.desc}</p>
+              </div>
+            </motion.div>
+          ))}
         </motion.div>
       </div>
     </section>

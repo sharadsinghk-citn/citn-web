@@ -1,78 +1,71 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Star } from "lucide-react";
-// Enhanced Testimonials
+import { Quote, Star } from "lucide-react";
+import SectionHeading from "@/components/SectionHeading";
+
 export default function Testimonials() {
   const testimonials = [
     {
       name: "Aman Verma",
       role: "Web Developer",
-      review: "CITN helped me gain real skills and confidence. Trainers are very supportive and practical.",
-      rating: 5,
-      avatar: "/avatar1.jpg"
+      review:
+        "CITN helped me gain real skills and confidence. Trainers are supportive, practical, and focused on what actually matters at work.",
     },
     {
       name: "Priya Sharma",
       role: "Graphic Designer",
-      review: "The best institute in Chattarpur for computer courses. I got placed after completing my course.",
-      rating: 5,
-      avatar: "/avatar2.jpg"
+      review:
+        "The best institute near Chattarpur for computer courses. I completed my program and moved into design work with a proper portfolio.",
     },
     {
       name: "Rahul Mehta",
       role: "Digital Marketer",
-      review: "Friendly environment, practical training and great career guidance! Highly recommended.",
-      rating: 5,
-      avatar: "/avatar3.jpg"
+      review:
+        "Friendly classroom, practical training and honest career guidance. I would recommend CITN to anyone starting from scratch.",
     },
   ];
 
   return (
-    <section className="py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center mb-12"
-        >
-          <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-4">
-            Student <span className="text-amber-500">Testimonials</span>
-          </h2>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-            Hear from our successful students who transformed their careers with CITN.
-          </p>
-        </motion.div>
+    <section className="section-pad bg-white">
+      <div className="page-wrap">
+        <SectionHeading
+          eyebrow="Student stories"
+          title="What our students"
+          highlight="say"
+          description="Hear from learners who built skills, confidence and a clearer career path at CITN."
+        />
 
-        <div className="grid md:grid-cols-3 gap-8">
+        <div className="mt-10 grid gap-6 md:grid-cols-3 lg:mt-14">
           {testimonials.map((t, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 30 }}
+            <motion.article
+              key={t.name}
+              initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.2 }}
+              transition={{ delay: i * 0.1 }}
               viewport={{ once: true }}
-              className="bg-white p-8 rounded-2xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow"
+              className="surface-card relative p-7"
             >
-              <div className="flex items-center gap-1 mb-4">
-                {[...Array(t.rating)].map((_, i) => (
-                  <Star key={i} className="h-4 w-4 text-amber-500 fill-current" />
+              <Quote className="absolute right-6 top-6 h-8 w-8 text-amber-100" />
+              <div className="mb-4 flex items-center gap-1">
+                {Array.from({ length: 5 }).map((_, star) => (
+                  <Star
+                    key={star}
+                    className="h-4 w-4 fill-amber-400 text-amber-400"
+                  />
                 ))}
               </div>
-              <p className="text-gray-700 mb-6 italic">"{t.review}"</p>
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center">
-                  <span className="font-bold text-amber-600">
-                    {t.name.charAt(0)}
-                  </span>
+              <p className="text-sm leading-relaxed text-stone-600">“{t.review}”</p>
+              <div className="mt-6 flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 font-bold text-amber-700">
+                  {t.name.charAt(0)}
                 </div>
                 <div>
-                  <h4 className="font-bold text-gray-900">{t.name}</h4>
-                  <p className="text-sm text-gray-600">{t.role}</p>
+                  <h4 className="font-bold text-ink">{t.name}</h4>
+                  <p className="text-sm text-stone-500">{t.role}</p>
                 </div>
               </div>
-            </motion.div>
+            </motion.article>
           ))}
         </div>
       </div>

@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
 import { Providers } from "./provider";
-import Navbar from "@/components/Navbar";
 import { AuthProvider } from "@/context/AuthContext";
 import { ToastContainer } from "react-toastify";
-import { useAppMode } from "@/hooks/useAppMode";
 import AppLayoutWrapper from "@/components/AppLayoutWrapper";
 
 import "react-toastify/dist/ReactToastify.css";
 
 import "./globals.css";
-import Footer from "@/components/Footer";
 
 export const metadata: Metadata = {
   title: {
@@ -98,6 +95,12 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
         {/* Organization Schema */}
         <script
           type="application/ld+json"
@@ -146,13 +149,13 @@ export default function RootLayout({
         />
       </head>
 
-      <body suppressHydrationWarning>
+      <body className="font-sans" suppressHydrationWarning>
         <AuthProvider>
           <Providers>
-<AppLayoutWrapper>
-             <ToastContainer position="top-right" autoClose={3000} />
-            {children}
-  </AppLayoutWrapper> 
+            <AppLayoutWrapper>
+              <ToastContainer position="top-right" autoClose={3000} />
+              {children}
+            </AppLayoutWrapper>
           </Providers>
         </AuthProvider>
       </body>

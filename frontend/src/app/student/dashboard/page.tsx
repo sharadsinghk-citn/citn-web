@@ -438,7 +438,7 @@ const fetchFeeHistory = async (studentId: number) => {
 
   return (
     <motion.div
-      className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-orange-50 text-gray-900"
+      className="min-h-screen bg-cream text-ink"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.8 }}

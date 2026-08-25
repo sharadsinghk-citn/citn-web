@@ -550,8 +550,8 @@ const currentMonthPending = pendingFeesData.reduce(
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Analytics Dashboard</h1>
-          <p className="text-gray-600">Comprehensive overview of institute performance</p>
+          <h1 className="text-2xl font-bold text-ink">Analytics dashboard</h1>
+          <p className="text-stone-500">A live snapshot of students, fees and enrollments</p>
         </div>
         <div className="flex space-x-3">
           <button

@@ -2,8 +2,10 @@
 
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import { useEffect } from "react";
+import { LogOut } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 
 export default function StudentLayout({
   children,
@@ -12,7 +14,6 @@ export default function StudentLayout({
 }) {
   const { token, user, loading, logout } = useAuth();
   const router = useRouter();
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   useEffect(() => {
     if (!loading) {
@@ -29,51 +30,35 @@ export default function StudentLayout({
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-
-      {/* Top Navbar */}
-      <header className="fixed top-0 left-0 right-0 h-16 bg-white border-b z-30">
-        <div className="h-full px-4 flex items-center justify-between">
-
-          {/* Left */}
+    <div className="min-h-screen bg-cream">
+      <header className="fixed inset-x-0 top-0 z-30 h-16 border-b border-border bg-white/90 backdrop-blur-xl">
+        <div className="flex h-full items-center justify-between px-4">
+          <Link href="/student/dashboard" className="flex items-center gap-2.5">
+            <Image src="/logo2.png" alt="CITN" width={32} height={32} />
+            <div className="leading-tight">
+              <p className="text-sm font-bold text-ink">Student Portal</p>
+              <p className="hidden text-[11px] text-stone-500 sm:block">
+                Courses, fees & results
+              </p>
+            </div>
+          </Link>
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsDrawerOpen(true)}
-              className="lg:hidden p-2 hover:bg-gray-100 rounded-lg"
-            >
-              <Menu size={20} />
-            </button>
-
-            <h1 className="font-semibold text-gray-900">
-              Student Portal
-            </h1>
-          </div>
-
-          {/* Right - Welcome + Logout */}
-          <div className="flex items-center gap-4">
-
-            <span className="text-sm font-medium text-gray-800">
-              Welcome, {user.UserName}
-            </span>
-
+            <div className="hidden text-right sm:block">
+              <p className="text-sm font-semibold text-ink">{user.UserName}</p>
+              <p className="text-[11px] capitalize text-stone-500">{user.role}</p>
+            </div>
             <button
               onClick={handleLogout}
-              className="px-4 py-2 text-sm rounded-lg bg-red-500 text-white hover:bg-red-600 transition"
+              className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
             >
-              Logout
+              <LogOut size={14} />
+              <span className="hidden sm:inline">Logout</span>
             </button>
-
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="pt-16 min-h-screen">
-        <div className="mx-auto">
-          {children}
-        </div>
-      </main>
-
+      <main className="min-h-screen pt-16">{children}</main>
     </div>
   );
 }

@@ -629,8 +629,17 @@ exports.addCourse = async (req, res) => {
       CourseDuration,
       CourseDescription,
       OnWeb,
-      Active
-
+      Active,
+      CategoryId,
+      SubcategoryId,
+      CourseLevel,
+      CourseType,
+      Keywords,
+      Featured,
+      DisplayOrder,
+      DiscountedFee,
+      Certificate,
+      TagIds,
     } = req.body;
 
     let posterFile = null;
@@ -645,7 +654,7 @@ exports.addCourse = async (req, res) => {
       );
     }
 
-    await pool.request()
+    const inserted = await pool.request()
       .input("CourseName", CourseName)
       .input("CourseFees", CourseFees || null)
       .input("CourseDuration", CourseDuration || null)
@@ -653,14 +662,41 @@ exports.addCourse = async (req, res) => {
       .input("CoursePoster", posterFile)
       .input("OnWeb", OnWeb === "true" || OnWeb === 1 ? 1 : 0)
       .input("Active", Active === "true" || Active === 1 ? 1 : 0)
+      .input("CategoryId", CategoryId || null)
+      .input("SubcategoryId", SubcategoryId || null)
+      .input("CourseLevel", CourseLevel || null)
+      .input("CourseType", CourseType || null)
+      .input("Keywords", Keywords || null)
+      .input("Featured", Featured === "true" || Featured === 1 || Featured === true ? 1 : 0)
+      .input("DisplayOrder", DisplayOrder || 0)
+      .input("DiscountedFee", DiscountedFee || null)
+      .input("Certificate", Certificate === "true" || Certificate === 1 || Certificate === true ? 1 : 0)
       .query(`
         INSERT INTO dbo.MasterCourse
-        (CourseName, CourseFees, CourseDuration, CourseDescription, CoursePoster, OnWeb, Active, CreatedOn)
+        (CourseName, CourseFees, CourseDuration, CourseDescription, CoursePoster, OnWeb, Active,
+         CategoryId, SubcategoryId, CourseLevel, CourseType, Keywords, Featured, DisplayOrder, DiscountedFee, Certificate, CreatedOn)
         VALUES
-        (@CourseName, @CourseFees, @CourseDuration, @CourseDescription, @CoursePoster, @OnWeb,  @Active, GETDATE())
+        (@CourseName, @CourseFees, @CourseDuration, @CourseDescription, @CoursePoster, @OnWeb, @Active,
+         @CategoryId, @SubcategoryId, @CourseLevel, @CourseType, @Keywords, @Featured, @DisplayOrder, @DiscountedFee, @Certificate, GETDATE());
+        SELECT SCOPE_IDENTITY() AS CourseId;
       `);
 
-    res.json({ message: "Course added successfully" });
+    const courseId = inserted.recordset?.[0]?.CourseId;
+    const tagIds = String(TagIds || "")
+      .split(",")
+      .map((id) => Number(id))
+      .filter(Boolean);
+    if (courseId && tagIds.length) {
+      for (const tagId of tagIds) {
+        await pool
+          .request()
+          .input("CourseId", courseId)
+          .input("TagId", tagId)
+          .query("INSERT INTO dbo.CmsCourseTagMap (CourseId, TagId) VALUES (@CourseId, @TagId)");
+      }
+    }
+
+    res.json({ message: "Course added successfully", CourseId: courseId });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -677,7 +713,17 @@ exports.updateCourse = async (req, res) => {
       CourseDuration,
       CourseDescription,
       OnWeb,
-      Active
+      Active,
+      CategoryId,
+      SubcategoryId,
+      CourseLevel,
+      CourseType,
+      Keywords,
+      Featured,
+      DisplayOrder,
+      DiscountedFee,
+      Certificate,
+      TagIds,
     } = req.body;
 
     let posterQuery = "";

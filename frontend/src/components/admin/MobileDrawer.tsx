@@ -19,9 +19,8 @@ import {
   Lock,
   User,
   Award,
+  Images,
 } from "lucide-react";
-import { style } from "framer-motion/client";
-
 const menuItems = [
   {
     title: "Dashboard",
@@ -209,7 +208,7 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
           <div className="p-4 border-t">
             <button
               onClick={() => handleNavigation("/admin/students/add")}
-              className="w-full flex items-center gap-2 p-3 bg-blue-50 text-blue-700 rounded-lg mb-2"
+              className="w-full flex items-center gap-2 p-3 bg-amber-50 text-amber-800 rounded-lg mb-2"
             >
               <GraduationCap size={18} />
               Add New Student

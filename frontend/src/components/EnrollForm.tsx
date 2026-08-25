@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
+import { CheckCircle2 } from "lucide-react";
 
 export default function EnrollForm({ courseId }: { courseId: string }) {
   const [form, setForm] = useState({
@@ -53,7 +54,7 @@ export default function EnrollForm({ courseId }: { courseId: string }) {
 
       setSuccess(true);
       setForm({ name: "", phone: "", email: "", message: "" });
-    } catch (err) {
+    } catch {
       setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
@@ -62,9 +63,12 @@ export default function EnrollForm({ courseId }: { courseId: string }) {
 
   if (success) {
     return (
-      <Card className="p-10 rounded-3xl text-center">
-        <h2 className="text-2xl font-bold mb-3">🎉 Enrollment Received</h2>
-        <p className="text-neutral-600">
+      <Card className="rounded-3xl p-10 text-center">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+          <CheckCircle2 className="h-7 w-7" />
+        </div>
+        <h2 className="mb-3 text-2xl font-bold text-ink">Enrollment received</h2>
+        <p className="text-stone-600">
           Our team will contact you shortly with further details.
         </p>
       </Card>
@@ -72,54 +76,49 @@ export default function EnrollForm({ courseId }: { courseId: string }) {
   }
 
   return (
-    <Card className="p-8 rounded-3xl">
-      <h2 className="text-2xl font-bold mb-6">Enroll Now</h2>
+    <Card className="rounded-3xl p-8">
+      <h2 className="mb-6 text-2xl font-bold text-ink">Enroll now</h2>
 
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid gap-4 md:grid-cols-2">
         <input
           name="name"
           value={form.name}
           onChange={handleChange}
-          placeholder="Full Name *"
-          className="px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-amber-500"
+          placeholder="Full name *"
+          className="rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
         />
-
         <input
           name="phone"
           value={form.phone}
           onChange={handleChange}
-          placeholder="Phone Number *"
-          className="px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-amber-500"
+          placeholder="Phone number *"
+          className="rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
         />
-
         <input
           name="email"
           value={form.email}
           onChange={handleChange}
-          placeholder="Email Address"
-          className="px-4 py-3 rounded-xl border md:col-span-2 focus:outline-none focus:ring-2 focus:ring-amber-500"
+          placeholder="Email address"
+          className="rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100 md:col-span-2"
         />
-
         <textarea
           name="message"
           value={form.message}
           onChange={handleChange}
           placeholder="Message (optional)"
           rows={4}
-          className="px-4 py-3 rounded-xl border md:col-span-2 focus:outline-none focus:ring-2 focus:ring-amber-500"
+          className="resize-none rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100 md:col-span-2"
         />
       </div>
 
-      {error && (
-        <p className="text-red-500 text-sm mt-4">{error}</p>
-      )}
+      {error && <p className="mt-4 text-sm text-red-500">{error}</p>}
 
       <button
         onClick={submit}
         disabled={loading}
-        className="mt-6 w-full px-8 py-3 rounded-xl bg-amber-500 text-white font-semibold disabled:opacity-60"
+        className="mt-6 w-full rounded-xl bg-amber-500 py-3 font-semibold text-ink disabled:opacity-60"
       >
-        {loading ? "Submitting..." : "Submit Enrollment"}
+        {loading ? "Submitting..." : "Submit enrollment"}
       </button>
     </Card>
   );

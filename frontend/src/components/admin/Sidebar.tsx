@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   Banknote,
   Award,
+  Images,
 } from "lucide-react";
 
 const menuItems = [
@@ -31,7 +32,21 @@ const menuItems = [
     subItems: [
       { title: "All Courses", href: "/admin/courses" },
       { title: "Add Course", href: "/admin/courses/add" },
+      { title: "Categories", href: "/admin/courses/categories" },
+      { title: "Tags", href: "/admin/courses/tags" },
       { title: "Course Audit", href: "/admin/courses/audit" },
+    ],
+  },
+  {
+    title: "Content",
+    href: "/admin/content/gallery",
+    icon: <Images size={18} />,
+    subItems: [
+      { title: "Gallery", href: "/admin/content/gallery" },
+      { title: "Gallery categories", href: "/admin/content/gallery/categories" },
+      { title: "Social media", href: "/admin/content/social" },
+      { title: "Homepage", href: "/admin/content/homepage" },
+      { title: "Media library", href: "/admin/content/media" },
     ],
   },
   {
@@ -96,60 +111,46 @@ const menuItems = [
 export default function Sidebar() {
   const router = useRouter();
   const pathname = usePathname();
-
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  /* Auto expand active menu */
   useEffect(() => {
     const active = menuItems.find((item) =>
       item.subItems?.some((sub) => pathname.startsWith(sub.href))
     );
-
     if (active) setExpanded(active.title);
   }, [pathname]);
 
-  const isActive = (href: string) => {
-    return pathname === href || pathname.startsWith(href);
-  };
+  const isActive = (href: string) =>
+    pathname === href || pathname.startsWith(href);
 
   return (
     <aside
-      className={`
-        sticky top-[72px]
-        h-[calc(100vh-72px)]
-        bg-white border-r
-        flex flex-col
-        transition-all duration-300
-        z-30
-        ${collapsed ? "w-16" : "w-64"}
-      `}
+      className={`flex h-full flex-col bg-white transition-all duration-300 ${
+        collapsed ? "w-16" : "w-64"
+      }`}
     >
-      {/* HEADER */}
-      <div className="flex justify-between items-center px-3 py-3 border-b">
+      <div className="flex items-center justify-between border-b border-border px-3 py-3">
         {!collapsed && (
-          <span className="font-semibold text-sm text-gray-600">
-            Admin Panel
+          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">
+            Menu
           </span>
         )}
-
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="p-1.5 rounded hover:bg-gray-100"
+          className="rounded-lg p-1.5 hover:bg-stone-100"
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
       </div>
 
-      {/* MENU (Scrollable) */}
-     <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-1 sidebar-scroll">
-
+      <nav className="sidebar-scroll flex-1 space-y-1 overflow-y-auto px-2 py-3">
         {menuItems.map((item) => {
           const opened = expanded === item.title;
+          const active = isActive(item.href);
 
           return (
             <div key={item.title}>
-              {/* MAIN BUTTON */}
               <button
                 onClick={() => {
                   if (item.subItems) {
@@ -158,55 +159,37 @@ export default function Sidebar() {
                     router.push(item.href);
                   }
                 }}
-                className={`
-                  w-full flex items-center gap-3
-                  px-3 py-2.5 rounded-lg
-                  text-sm font-medium
-                  transition
-                  ${
-                    isActive(item.href)
-                      ? "bg-gray-900 text-white"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }
-                `}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  active
+                    ? "bg-ink text-white"
+                    : "text-stone-600 hover:bg-cream hover:text-ink"
+                }`}
               >
                 {item.icon}
-
                 {!collapsed && (
                   <>
-                    <span className="flex-1 text-left">
-                      {item.title}
-                    </span>
-
+                    <span className="flex-1 text-left">{item.title}</span>
                     {item.subItems && (
                       <ChevronRight
                         size={14}
-                        className={`transition ${
-                          opened ? "rotate-90" : ""
-                        }`}
+                        className={`transition ${opened ? "rotate-90" : ""}`}
                       />
                     )}
                   </>
                 )}
               </button>
 
-              {/* SUB MENU */}
               {!collapsed && item.subItems && opened && (
                 <div className="ml-6 mt-1 space-y-1">
                   {item.subItems.map((sub) => (
                     <button
                       key={sub.title}
                       onClick={() => router.push(sub.href)}
-                      className={`
-                        w-full text-left
-                        px-3 py-2 rounded-md text-sm
-                        transition
-                        ${
-                          pathname === sub.href
-                            ? "bg-gray-200 text-gray-900 font-medium"
-                            : "text-gray-600 hover:bg-gray-50"
-                        }
-                      `}
+                      className={`w-full rounded-lg px-3 py-2 text-left text-sm transition ${
+                        pathname === sub.href
+                          ? "bg-amber-50 font-medium text-amber-800"
+                          : "text-stone-500 hover:bg-cream"
+                      }`}
                     >
                       {sub.title}
                     </button>
@@ -218,25 +201,24 @@ export default function Sidebar() {
         })}
       </nav>
 
-      {/* FOOTER ACTIONS */}
       {!collapsed && (
-        <div className="p-3 border-t bg-gray-50 space-y-2">
-          <div className="text-xs text-gray-500">Quick Actions</div>
-
+        <div className="space-y-2 border-t border-border bg-cream/60 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">
+            Quick actions
+          </div>
           <button
             onClick={() => router.push("/admin/students/add")}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
+            className="flex w-full items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 hover:bg-amber-100"
           >
             <GraduationCap size={14} />
-            New Student
+            New student
           </button>
-
           <button
             onClick={() => router.push("/admin/fees")}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg bg-green-50 text-green-700 hover:bg-green-100"
+            className="flex w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 hover:bg-emerald-100"
           >
             <Banknote size={14} />
-            Collect Fee
+            Collect fee
           </button>
         </div>
       )}

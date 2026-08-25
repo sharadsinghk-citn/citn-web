@@ -1,121 +1,72 @@
 "use client";
 
 import { motion } from "framer-motion";
-import {
-  Timeline,
-  TimelineItem,
-  TimelineSeparator,
-  TimelineConnector,
-  TimelineContent,
-  TimelineDot,
-  TimelineOppositeContent,
-  timelineOppositeContentClasses,
-} from "@mui/lab";
+import { BookOpen, Presentation, FolderKanban, BadgeCheck } from "lucide-react";
+import SectionHeading from "@/components/SectionHeading";
 
 export default function HowItWorks() {
   const steps = [
     {
       number: "01",
-      title: "Enroll in Course",
-      description: "Choose from our wide range of certified courses",
-      color: "primary",
+      title: "Enroll in a course",
+      description: "Pick a certified program that matches your goal.",
+      icon: BookOpen,
     },
     {
       number: "02",
-      title: "Attend Classes",
-      description: "Join interactive offline/online sessions",
-      color: "secondary",
+      title: "Attend classes",
+      description: "Join interactive offline sessions with personal attention.",
+      icon: Presentation,
     },
     {
       number: "03",
-      title: "Practice Projects",
-      description: "Work on real-world projects & assignments",
-      color: "success",
+      title: "Practice projects",
+      description: "Apply every concept through assignments and lab work.",
+      icon: FolderKanban,
     },
     {
       number: "04",
-      title: "Get Certified",
-      description: "Receive globally recognized certification",
-      color: "warning",
+      title: "Get certified",
+      description: "Finish with a certificate and career guidance.",
+      icon: BadgeCheck,
     },
   ];
 
   return (
-    <section className="py-16 md:py-20 bg-gray-50">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center mb-10 md:mb-12"
-        >
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-gray-900 mb-3 md:mb-4">
-            Your Learning <span className="text-amber-500">Journey</span>
-          </h2>
-          <p className="text-base sm:text-lg text-gray-600 max-w-3xl mx-auto">
-            A structured path to mastering new skills and advancing your career.
-          </p>
-        </motion.div>
+    <section className="section-pad bg-cream">
+      <div className="page-wrap">
+        <SectionHeading
+          eyebrow="The process"
+          title="Your learning"
+          highlight="journey"
+          description="A simple, structured path from enquiry to certification."
+        />
 
-        <Timeline
-          position="alternate"
-          sx={{
-            [`& .${timelineOppositeContentClasses.root}`]: {
-              flex: { xs: 0, md: 1 },
-            },
-          }}
-        >
+        <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {steps.map((step, index) => (
-            <TimelineItem key={index}>
-              <TimelineOppositeContent
-                className="hidden md:block text-gray-500 font-bold"
-              >
-                Step {step.number}
-              </TimelineOppositeContent>
-
-              <TimelineSeparator>
-                <motion.div
-                  initial={{ scale: 0 }}
-                  whileInView={{ scale: 1 }}
-                  transition={{ delay: index * 0.2 }}
-                  viewport={{ once: true }}
-                >
-                  <TimelineDot color={step.color as any} />
-                </motion.div>
-
-                {index !== steps.length - 1 && <TimelineConnector />}
-              </TimelineSeparator>
-
-              <TimelineContent className="px-2 sm:px-4">
-                <motion.div
-                  initial={{
-                    opacity: 0,
-                    x: index % 2 === 0 ? -40 : 40,
-                  }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  transition={{
-                    delay: index * 0.2,
-                    duration: 0.4,
-                  }}
-                  viewport={{ once: true }}
-                  className="bg-white p-4 sm:p-6 rounded-xl shadow-md border border-gray-100"
-                >
-                  <div className="md:hidden text-sm font-bold text-amber-500 mb-1">
-                    Step {step.number}
-                  </div>
-
-                  <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">
-                    {step.title}
-                  </h3>
-
-                  <p className="text-sm sm:text-base text-gray-600">
-                    {step.description}
-                  </p>
-                </motion.div>
-              </TimelineContent>
-            </TimelineItem>
+            <motion.div
+              key={step.number}
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.08 }}
+              viewport={{ once: true }}
+              className="relative surface-card p-6"
+            >
+              <div className="mb-6 flex items-center justify-between">
+                <span className="rounded-xl bg-ink p-2.5 text-amber-400">
+                  <step.icon className="h-5 w-5" />
+                </span>
+                <span className="text-2xl font-extrabold text-amber-200">
+                  {step.number}
+                </span>
+              </div>
+              <h3 className="text-lg font-bold text-ink">{step.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-stone-600">
+                {step.description}
+              </p>
+            </motion.div>
           ))}
-        </Timeline>
+        </div>
       </div>
     </section>
   );

@@ -7,124 +7,53 @@ export default function TrustBanner() {
   const items = [
     {
       icon: ShieldCheck,
-      title: "Govt. Recognized",
+      title: "Govt. recognized",
       desc: "Registered under NCT of Delhi",
-      highlight: true,
     },
     {
       icon: Clock,
-      title: "15+ Years",
-      desc: "Industry Experience",
+      title: "15+ years",
+      desc: "Classroom teaching experience",
     },
     {
       icon: Users,
-      title: "1000+ Students",
-      desc: "Successfully Trained",
+      title: "1000+ students",
+      desc: "Trained from nearby South Delhi",
     },
     {
       icon: Award,
-      title: "ISO Certified",
-      desc: "Quality Education",
+      title: "Quality focus",
+      desc: "Practical, job-oriented training",
     },
   ];
 
   return (
-    <section className="w-full mt-10 md:mt-16 mb-6 bg-white border-y border-gray-100">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 md:py-8">
-
-        {/* DESKTOP: All in one line */}
-        <div className="hidden md:flex justify-center items-center gap-8">
+    <section className="mt-10 border-y border-border bg-white md:mt-16">
+      <div className="page-wrap py-7 md:py-8">
+        <div className="grid grid-cols-2 gap-5 md:grid-cols-4 md:gap-8">
           {items.map((item, index) => (
             <motion.div
-              key={index}
+              key={item.title}
               initial={{ opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: index * 0.1 }}
+              transition={{ duration: 0.35, delay: index * 0.08 }}
               viewport={{ once: true }}
-              className="flex items-center gap-4"
+              className="flex items-start gap-3"
             >
-              <div className="flex-shrink-0">
-                <div
-                  className={`p-2 rounded-lg ${
-                    item.highlight
-                      ? "bg-gradient-to-br from-amber-500 to-amber-600"
-                      : "bg-amber-50"
-                  }`}
-                >
-                  <item.icon
-                    className={`h-6 w-6 ${
-                      item.highlight ? "text-white" : "text-amber-500"
-                    }`}
-                  />
-                </div>
+              <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600">
+                <item.icon className="h-5 w-5" />
               </div>
-
               <div>
-                <h3 className="text-base font-bold text-gray-900">
+                <h3 className="text-sm font-bold text-ink md:text-base">
                   {item.title}
                 </h3>
-
-                <p className="text-xs text-gray-600">
+                <p className="mt-0.5 text-xs text-stone-500 md:text-sm">
                   {item.desc}
                 </p>
               </div>
-
-              {index !== items.length - 1 && (
-                <div className="h-8 w-px bg-gray-200 ml-4"></div>
-              )}
             </motion.div>
           ))}
         </div>
-
-        {/* MOBILE LAYOUT */}
-        <div className="md:hidden">
-          {/* Govt Recognized Centered */}
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            viewport={{ once: true }}
-            className="flex justify-center mb-6"
-          >
-            <div className="flex items-center gap-3 bg-amber-50 px-4 py-3 rounded-xl border border-amber-100">
-              <div className="p-2 bg-gradient-to-br from-amber-500 to-amber-600 rounded-lg">
-                <ShieldCheck className="h-6 w-6 text-white" />
-              </div>
-
-              <div>
-                <h3 className="text-base font-bold text-gray-900">
-                  Govt. Recognized Institute
-                </h3>
-                <p className="text-xs text-gray-600">
-                  Registered under NCT of Delhi
-                </p>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Bottom 3 in one row */}
-          <div className="grid grid-cols-3 gap-2">
-            {items.slice(1).map((item, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: index * 0.1 }}
-                viewport={{ once: true }}
-                className="flex flex-col items-center text-center gap-2"
-              >
-                <div className="p-2 bg-amber-50 rounded-lg">
-                  <item.icon className="h-5 w-5 text-amber-500" />
-                </div>
-
-                <h3 className="text-sm font-bold text-gray-900">
-                  {item.title}
-                </h3>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-
       </div>
     </section>
   );

@@ -10,13 +10,11 @@ interface StatsCardProps {
 
 export default function StatsCard({ title, value, icon }: StatsCardProps) {
   return (
-    <div className="bg-white rounded-xl shadow-sm border p-4 flex items-center gap-4">
-      <div className="p-3 rounded-lg bg-blue-50 text-blue-600">
-        {icon}
-      </div>
+    <div className="flex items-center gap-4 rounded-2xl border border-border bg-white p-4 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.35)]">
+      <div className="rounded-xl bg-amber-50 p-3 text-amber-700">{icon}</div>
       <div>
-        <p className="text-sm text-gray-500">{title}</p>
-        <p className="text-2xl font-bold text-gray-800">{value}</p>
+        <p className="text-sm text-stone-500">{title}</p>
+        <p className="text-2xl font-bold text-ink">{value}</p>
       </div>
     </div>
   );

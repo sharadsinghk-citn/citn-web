@@ -28,7 +28,8 @@ const allowedOrigins = [
   /^https?:\/\/(.*\.)?citn\.in$/,     // citn.in & all subdomains
   /^http:\/\/localhost:\d+$/,         // localhost any port
   /^http:\/\/127\.0\.0\.1:\d+$/,       // loopback
-  /^http:\/\/192\.168\.\d+\.\d+:\d+$/  // LAN
+  /^http:\/\/192\.168\.\d+\.\d+:\d+$/, // LAN
+  /^https:\/\/.*\.e2b\.app$/,
 ];
 
 app.use(
@@ -59,6 +60,9 @@ app.use(cookieParser());
   try {
     await connectDB();
     console.log("✅ Database connected");
+    const { ensureCmsSchema } = require("./scripts/ensureCmsSchema");
+    await ensureCmsSchema();
+    console.log("✅ CMS schema ready");
   } catch (err) {
     console.error("❌ DB connection failed:", err.message);
     process.exit(1);
@@ -71,6 +75,7 @@ app.use("/api/enrollments", require("./routes/enrollment"));
 app.use("/api/auth", authRoutes);
 app.use("/api/public", require("./routes/publicRoutes"));
 app.use("/api/admin/tables", tableRoutes);
+app.use("/api/admin/cms", require("./routes/cms"));
 app.use("/api/admin", adminRoutes);
 app.use("/api/fees", require("./routes/fees"));
 app.use("/api/students", require("./routes/students"));
