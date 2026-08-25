@@ -2,95 +2,67 @@
 
 import { motion } from "framer-motion";
 import { CheckCircle, Award, Users, BookOpen, Shield, Laptop } from "lucide-react";
-import React from "react";
+import SectionHeading from "@/components/SectionHeading";
+
 export default function ValueProposition() {
   const values = [
     {
-      title: "Industry Aligned Courses",
-      desc: "Curriculum designed as per current job market requirements.",
-      icon: <BookOpen />,
+      title: "Industry-aligned courses",
+      desc: "Curriculum shaped around current job-market skills, not just theory.",
+      icon: BookOpen,
     },
     {
-      title: "Expert Trainers",
-      desc: "Learn from professionals with real industry experience.",
-      icon: <Users />,
+      title: "Expert trainers",
+      desc: "Learn from mentors with classroom experience and industry exposure.",
+      icon: Users,
     },
     {
-      title: "Placement Support",
-      desc: "Dedicated career guidance and interview preparation.",
-      icon: <Award />,
+      title: "Placement support",
+      desc: "Career guidance, interview prep and counselling after the course.",
+      icon: Award,
     },
     {
-      title: "Practical Learning",
-      desc: "Hands-on projects and real-world assignments.",
-      icon: <CheckCircle />,
+      title: "Practical learning",
+      desc: "Hands-on assignments, labs and real-world classroom projects.",
+      icon: CheckCircle,
     },
     {
-      title: "Certified Courses",
-      desc: "Globally recognized certifications after completion.",
-      icon: <Shield />,
+      title: "Recognised certificates",
+      desc: "Complete your program with a certificate you can actually use.",
+      icon: Shield,
     },
     {
-      title: "Flexible Timing",
-      desc: "Morning & evening batches to suit your schedule.",
-      icon: <Laptop />,
+      title: "Flexible batches",
+      desc: "Morning and evening slots so school and working students can join.",
+      icon: Laptop,
     },
   ];
 
   return (
-    <section className="py-12 md:py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* HEADER */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center mb-8 md:mb-12"
-        >
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-gray-900 mb-3 md:mb-4">
-            Why Choose <span className="text-amber-500">CITN</span>?
-          </h2>
+    <section className="section-pad bg-cream">
+      <div className="page-wrap">
+        <SectionHeading
+          eyebrow="Why CITN"
+          title="Built for students who want"
+          highlight="results"
+          description="A neighbourhood institute with structured teaching, personal attention and career-focused computer education."
+        />
 
-          <p className="text-base sm:text-lg text-gray-600 max-w-3xl mx-auto">
-            We provide comprehensive learning solutions with a focus on practical skills and career growth.
-          </p>
-        </motion.div>
-
-        {/* RESPONSIVE GRID */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 lg:gap-8">
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-14 lg:grid-cols-3 lg:gap-6">
           {values.map((item, index) => (
             <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 20 }}
+              key={item.title}
+              initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.08 }}
+              transition={{ delay: index * 0.06 }}
               viewport={{ once: true }}
-              className="
-                group bg-white 
-                p-4 sm:p-5 md:p-6 lg:p-8 
-                rounded-xl md:rounded-2xl 
-                border border-gray-200 
-                hover:border-amber-300 
-                hover:shadow-lg 
-                transition-all duration-300
-              "
+              className="surface-card card-lift p-6"
             >
-              {/* ICON */}
-              <div className="inline-flex p-2 md:p-3 bg-amber-50 rounded-lg md:rounded-xl mb-4 md:mb-6 group-hover:bg-amber-100 transition-colors">
-                <div className="text-amber-500">
-                  {React.cloneElement(item.icon, {
-                    className: "w-5 h-5 md:w-6 md:h-6",
-                  })}
-                </div>
+              <div className="mb-5 inline-flex rounded-xl bg-amber-50 p-3 text-amber-600">
+                <item.icon className="h-5 w-5" />
               </div>
-
-              {/* CONTENT */}
-              <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2 md:mb-3">
-                {item.title}
-              </h3>
-
-              <p className="text-sm md:text-base text-gray-600">
+              <h3 className="text-lg font-bold text-ink">{item.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-stone-600">
                 {item.desc}
               </p>
             </motion.div>

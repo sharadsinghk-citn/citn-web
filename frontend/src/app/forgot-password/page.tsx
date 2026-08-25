@@ -1,49 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Lock, ShieldCheck } from "lucide-react";
-import { motion } from "framer-motion";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-50 px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md bg-white border border-neutral-200 rounded-2xl shadow-lg p-8 text-center"
-      >
-        <div className="mx-auto mb-4 h-14 w-14 rounded-full bg-amber-100 flex items-center justify-center">
-          <ShieldCheck className="text-amber-600 w-7 h-7" />
-        </div>
-
-        <h1 className="text-xl font-semibold text-neutral-900">
-          Password Assistance
+    <main className="flex min-h-screen items-center justify-center bg-[#fafafa] px-5 pt-24">
+      <div className="w-full max-w-md border border-neutral-200 bg-white p-8 text-center shadow-[8px_8px_0_0_#171717]">
+        <h1 className="text-xl font-semibold text-neutral-950">
+          Password assistance
         </h1>
-
-        <p className="mt-3 text-sm text-neutral-600 leading-relaxed">
-          For security reasons, password updates are handled exclusively by the
-          system administration.
+        <p className="mt-3 text-sm leading-relaxed text-neutral-500">
+          Password updates are handled by the CITN administrator. Call
+          +91 99110 11767 for help.
         </p>
-
-        <p className="mt-2 text-sm text-neutral-600">
-          Please contact CITN administrator to reset or update your
-          account password.
-        </p>
-
-        <button
-          onClick={() => router.push("/login")}
-          className="mt-6 w-full py-3 rounded-xl bg-amber-500 text-white font-semibold hover:bg-amber-600"
-        >
-          Back to Login
+        <button onClick={() => router.push("/login")} className="btn-primary mt-6 w-full">
+          Back to login
         </button>
-
-        <div className="mt-6 text-xs text-neutral-500 flex items-center justify-center gap-1">
-          <Lock className="w-3 h-3" />
-          Account security is centrally managed
-        </div>
-      </motion.div>
-    </div>
+      </div>
+    </main>
   );
 }

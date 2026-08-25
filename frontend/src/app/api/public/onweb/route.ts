@@ -3,13 +3,13 @@ import { NextResponse } from "next/server";
 export async function GET() {
   try {
     // 🌐 Backend URL
-    const backendUrl = process.env.BACKEND_URL;
+    const backendUrl =
+      process.env.BACKEND_URL ||
+      process.env.NEXT_PUBLIC_BACKEND_URL ||
+      process.env.NEXT_PUBLIC_API_URL;
 
     if (!backendUrl) {
-      return NextResponse.json(
-        { message: "Backend URL missing" },
-        { status: 500 }
-      );
+      return NextResponse.json([], { status: 200 });
     }
 
     // 📡 Call backend API – NO AUTH REQUIRED
@@ -28,21 +28,14 @@ export async function GET() {
 
     // 🚨 Forward backend error properly
     if (!response.ok) {
-      return NextResponse.json(
-        { message: data?.message || "Backend error" },
-        { status: response.status }
-      );
+      return NextResponse.json([], { status: 200 });
     }
 
-    // ✅ Success
-    return NextResponse.json(data, { status: 200 });
+    return NextResponse.json(Array.isArray(data) ? data : [], { status: 200 });
 
   } catch (error) {
     console.error("Public courses API error:", error);
 
-    return NextResponse.json(
-      { message: "Internal server error" },
-      { status: 500 }
-    );
+    return NextResponse.json([], { status: 200 });
   }
 }

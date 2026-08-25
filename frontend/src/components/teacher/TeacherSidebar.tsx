@@ -25,8 +25,8 @@ export default function TeacherSidebar() {
 
   return (
     <aside
-      className={`hidden lg:block bg-white border-r fixed left-0 top-[72px]
-      h-[calc(100vh-72px)] transition-all duration-300 z-40
+      className={`hidden lg:block bg-white border-r border-border fixed left-0 top-16
+      h-[calc(100vh-4rem)] transition-all duration-300 z-40
       ${collapsed ? "w-16" : "w-64"}`}
     >
       {/* Collapse Toggle */}
@@ -52,8 +52,8 @@ export default function TeacherSidebar() {
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
                 ${
                   isActive(item.href)
-                    ? "bg-blue-600 text-white"
-                    : "text-gray-700 hover:bg-gray-100"
+                    ? "bg-ink text-white"
+                    : "text-stone-600 hover:bg-cream"
                 }`}
             >
               {item.icon}
@@ -83,8 +83,8 @@ export default function TeacherSidebar() {
                       className={`w-full text-left px-3 py-2 rounded text-sm
                         ${
                           pathname === sub.href
-                            ? "bg-blue-50 text-blue-700"
-                            : "text-gray-600 hover:bg-gray-50"
+                            ? "bg-amber-50 text-amber-800"
+                            : "text-stone-500 hover:bg-cream"
                         }`}
                     >
                       {sub.title}

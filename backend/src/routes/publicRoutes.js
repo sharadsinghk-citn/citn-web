@@ -1,7 +1,14 @@
 // backend/src/routes/publicRoutes.js
 const express = require("express");
 const { connectDB } = require("../config/db");
+const cms = require("../controllers/cmsController");
 const router = express.Router();
+
+router.get("/gallery", cms.publicGallery);
+router.get("/social", cms.publicSocial);
+router.get("/homepage", cms.publicHomepage);
+router.get("/course-filters", cms.publicCourseFilters);
+router.get("/courses/filter", cms.publicFilteredCourses);
 router.get("/courses", async (req, res) => {
   try {
     const pool = await connectDB();

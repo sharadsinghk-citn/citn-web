@@ -37,9 +37,9 @@ export default function TeacherDashboard() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">Teacher Dashboard</h1>
-        <div className="text-sm text-gray-500">
-          Welcome back! Here's your overview.
+        <h1 className="text-2xl font-bold text-ink">Teacher dashboard</h1>
+        <div className="text-sm text-stone-500">
+          Welcome back — here’s today’s classroom overview.
         </div>
       </div>
 

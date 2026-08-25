@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import TeacherSidebar from "@/components/teacher/TeacherSidebar";
 import TeacherMobileNavbar from "@/components/teacher/TeacherMobileNavbar";
 import TeacherMobileDrawer from "@/components/teacher/TeacherMobileDrawer";
-import { Menu } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 
 export default function TeacherLayout({
   children,
@@ -32,57 +34,51 @@ export default function TeacherLayout({
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Top Navbar */}
-      <header className="fixed top-0 left-0 right-0 h-16 bg-white border-b z-30">
-        <div className="h-full px-4 flex items-center justify-between">
-
-          {/* Left */}
+    <div className="min-h-screen bg-cream">
+      <header className="fixed inset-x-0 top-0 z-30 h-16 border-b border-border bg-white/90 backdrop-blur-xl">
+        <div className="flex h-full items-center justify-between px-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsDrawerOpen(true)}
-              className="lg:hidden p-2 hover:bg-gray-100 rounded-lg"
+              className="rounded-xl p-2 hover:bg-stone-100 lg:hidden"
             >
               <Menu size={20} />
             </button>
-
-            <h1 className="font-semibold text-gray-900">
-              Teacher Portal
-            </h1>
+            <Link href="/teacher/dashboard" className="flex items-center gap-2.5">
+              <Image src="/logo2.png" alt="CITN" width={32} height={32} />
+              <div className="leading-tight">
+                <p className="text-sm font-bold text-ink">Teacher Portal</p>
+                <p className="hidden text-[11px] text-stone-500 sm:block">
+                  Courses, attendance & marks
+                </p>
+              </div>
+            </Link>
           </div>
-
-          {/* Right - Welcome + Logout */}
-          <div className="flex items-center gap-4">
-
-            <span className="text-sm font-medium text-gray-800">
-              Welcome, {user.UserName}
-            </span>
-
+          <div className="flex items-center gap-3">
+            <div className="hidden text-right sm:block">
+              <p className="text-sm font-semibold text-ink">{user.UserName}</p>
+              <p className="text-[11px] capitalize text-stone-500">{user.role}</p>
+            </div>
             <button
               onClick={handleLogout}
-              className="px-4 py-2 text-sm rounded-lg bg-red-500 text-white hover:bg-red-600 transition"
+              className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
             >
-              Logout
+              <LogOut size={14} />
+              <span className="hidden sm:inline">Logout</span>
             </button>
-
           </div>
         </div>
       </header>
 
-      {/* Drawer */}
       <TeacherMobileDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
       />
-
       <TeacherSidebar />
       <TeacherMobileNavbar onOpenMenu={() => setIsDrawerOpen(true)} />
 
-      {/* Main Content */}
-      <main className="pt-16 lg:pl-64 pb-16">
-        <div className="p-4 lg:p-6 max-w-7xl mx-auto">
-          {children}
-        </div>
+      <main className="pb-16 pt-16 lg:pl-64">
+        <div className="mx-auto max-w-7xl p-4 lg:p-6">{children}</div>
       </main>
     </div>
   );

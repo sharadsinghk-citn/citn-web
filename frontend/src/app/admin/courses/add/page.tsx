@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Upload } from "lucide-react";
 
@@ -8,8 +8,22 @@ export default function AddCoursePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/admin/cms/course-categories").then((r) => r.json()),
+      fetch("/api/admin/cms/course-tags").then((r) => r.json()),
+    ]).then(([cats, t]) => {
+      setCategories(Array.isArray(cats) ? cats : []);
+      setTags(Array.isArray(t) ? t : []);
+    });
+  }, []);
+
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+
+  const [categories, setCategories] = useState<any[]>([]);
+  const [tags, setTags] = useState<any[]>([]);
+  const [selectedTags, setSelectedTags] = useState<number[]>([]);
 
   const [formData, setFormData] = useState({
     CourseName: "",
@@ -17,7 +31,14 @@ export default function AddCoursePage() {
     CourseDuration: "",
     CourseDescription: "",
     OnWeb: true,
-    Active: true, // ✅ NEW
+    Active: true,
+    CategoryId: "",
+    CourseLevel: "",
+    CourseType: "",
+    Keywords: "",
+    Featured: false,
+    DiscountedFee: "",
+    Certificate: false,
   });
 
   const handleChange = (e: any) => {
@@ -43,6 +64,7 @@ export default function AddCoursePage() {
     );
 
     if (posterFile) form.append("poster", posterFile);
+    form.append("TagIds", selectedTags.join(","));
 
     try {
       const res = await fetch("/api/admin/courses", {
@@ -96,6 +118,67 @@ export default function AddCoursePage() {
             ]}
           />
 
+          <Select
+            label="Category"
+            name="CategoryId"
+            value={formData.CategoryId}
+            onChange={handleChange}
+            options={[
+              { label: "Uncategorized", value: "" },
+              ...categories.map((c) => ({ label: c.Name, value: String(c.CategoryId) })),
+            ]}
+          />
+          <Select
+            label="Level"
+            name="CourseLevel"
+            value={formData.CourseLevel}
+            onChange={handleChange}
+            options={[
+              { label: "Any", value: "" },
+              { label: "Beginner", value: "Beginner" },
+              { label: "Intermediate", value: "Intermediate" },
+              { label: "Advanced", value: "Advanced" },
+            ]}
+          />
+          <Select
+            label="Course type"
+            name="CourseType"
+            value={formData.CourseType}
+            onChange={handleChange}
+            options={[
+              { label: "Any", value: "" },
+              { label: "Certificate", value: "Certificate" },
+              { label: "Diploma", value: "Diploma" },
+            ]}
+          />
+          <Input label="Discounted fee (₹)" name="DiscountedFee" type="number" value={formData.DiscountedFee} onChange={handleChange} />
+          <Input label="Keywords" name="Keywords" value={formData.Keywords} onChange={handleChange} />
+
+          <div className="md:col-span-2">
+            <label className="text-sm font-medium">Tags</label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {tags.map((tag) => {
+                const on = selectedTags.includes(tag.TagId);
+                return (
+                  <button
+                    type="button"
+                    key={tag.TagId}
+                    onClick={() =>
+                      setSelectedTags((prev) =>
+                        on ? prev.filter((id) => id !== tag.TagId) : [...prev, tag.TagId]
+                      )
+                    }
+                    className={`rounded-full px-3 py-1 text-xs ${
+                      on ? "bg-orange-500 text-white" : "bg-neutral-100 text-neutral-700"
+                    }`}
+                  >
+                    {tag.Name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* ON WEB */}
           <div>
             <label className="text-sm font-medium">Show on Website</label>
@@ -103,6 +186,26 @@ export default function AddCoursePage() {
               type="checkbox"
               name="OnWeb"
               checked={formData.OnWeb}
+              onChange={handleChange}
+              className="ml-2"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium">Featured</label>
+            <input
+              type="checkbox"
+              name="Featured"
+              checked={formData.Featured}
+              onChange={handleChange}
+              className="ml-2"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium">Certificate</label>
+            <input
+              type="checkbox"
+              name="Certificate"
+              checked={formData.Certificate}
               onChange={handleChange}
               className="ml-2"
             />

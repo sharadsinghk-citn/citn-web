@@ -3,7 +3,9 @@
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 
 import Sidebar from "@/components/admin/Sidebar";
 import MobileDrawer from "@/components/admin/MobileDrawer";
@@ -16,12 +18,8 @@ export default function AdminLayout({
 }) {
   const { token, user, loading, logout } = useAuth();
   const router = useRouter();
-
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  /* ===============================
-      Auth + Role Protection
-  =============================== */
   useEffect(() => {
     if (!loading) {
       if (!token) router.replace("/login");
@@ -29,86 +27,61 @@ export default function AdminLayout({
     }
   }, [token, user, loading, router]);
 
-  /* ===============================
-      Prevent UI Flash
-  =============================== */
   if (loading || !token || !user || user.role !== "admin") return null;
 
-  /* ===============================
-      Logout Handler
-  =============================== */
   const handleLogout = async () => {
     await logout();
     router.push("/login");
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-
-      {/* ===============================
-          Top Navbar
-      =============================== */}
-      <header className="fixed top-0 left-0 right-0 h-16 bg-white border-b z-30">
-        <div className="h-full px-4 flex items-center justify-between">
-
-          {/* Left */}
+    <div className="min-h-screen bg-cream">
+      <header className="fixed inset-x-0 top-0 z-30 h-16 border-b border-border bg-white/90 backdrop-blur-xl">
+        <div className="flex h-full items-center justify-between px-4">
           <div className="flex items-center gap-3">
-
-            {/* Mobile Menu Button */}
             <button
               onClick={() => setIsDrawerOpen(true)}
-              className="lg:hidden p-2 hover:bg-gray-100 rounded-lg"
+              className="rounded-xl p-2 hover:bg-stone-100 lg:hidden"
             >
               <Menu size={20} />
             </button>
-
-            <h1 className="font-semibold text-gray-900">
-              Admin Panel
-            </h1>
-
+            <Link href="/admin/dashboard" className="flex items-center gap-2.5">
+              <Image src="/logo2.png" alt="CITN" width={32} height={32} />
+              <div className="leading-tight">
+                <p className="text-sm font-bold text-ink">CITN Admin</p>
+                <p className="hidden text-[11px] text-stone-500 sm:block">
+                  Institute control panel
+                </p>
+              </div>
+            </Link>
           </div>
 
-          {/* Right */}
-          <div className="flex items-center gap-4">
-
-            <span className="text-sm font-medium text-gray-800">
-              Welcome, {user.UserName}
-            </span>
-
+          <div className="flex items-center gap-3">
+            <div className="hidden text-right sm:block">
+              <p className="text-sm font-semibold text-ink">{user.UserName}</p>
+              <p className="text-[11px] capitalize text-stone-500">{user.role}</p>
+            </div>
             <button
               onClick={handleLogout}
-              className="px-4 py-2 text-sm rounded-lg bg-red-500 text-white hover:bg-red-600 transition"
+              className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
             >
-              Logout
+              <LogOut size={14} />
+              <span className="hidden sm:inline">Logout</span>
             </button>
-
           </div>
-
         </div>
       </header>
 
-
-       {/* Desktop Sidebar */}
-    <div className="hidden lg:block fixed top-16 left-0 h-[calc(100vh-4rem)] w-64 bg-white border-r z-20">
-      <Sidebar />
-    </div>
-
-
-    {/* Main Content */}
-    <main className="pt-16 pb-16 lg:pl-64 min-h-screen">
-      <div className="p-4 sm:p-6">
-        {children}
+      <div className="fixed bottom-0 left-0 top-16 z-20 hidden w-64 border-r border-border bg-white lg:block">
+        <Sidebar />
       </div>
-    </main>
 
-    {/* ✅ Mobile Bottom Navbar */}
-    <MobileNavbar onOpenMenu={() => setIsDrawerOpen(true)} />
-    {/* Mobile Drawer */}
-    <MobileDrawer
-      isOpen={isDrawerOpen}
-      onClose={() => setIsDrawerOpen(false)}
-    />
+      <main className="min-h-screen pb-20 pt-16 lg:pl-64">
+        <div className="p-4 sm:p-6">{children}</div>
+      </main>
 
-  </div>
+      <MobileNavbar onOpenMenu={() => setIsDrawerOpen(true)} />
+      <MobileDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />
+    </div>
   );
 }

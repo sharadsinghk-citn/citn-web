@@ -25,7 +25,7 @@ export default function TeacherMobileNavbar({ onOpenMenu }: { onOpenMenu: () => 
     pathname === href || pathname.startsWith(href);
 
   return (
-    <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t z-40">
+    <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-border z-40">
       <div className="flex justify-around h-16">
         {mobileMenu.map((item) => (
           <button
@@ -36,8 +36,8 @@ export default function TeacherMobileNavbar({ onOpenMenu }: { onOpenMenu: () => 
             className={`flex flex-col items-center justify-center flex-1
               ${
                 isActive(item.href)
-                  ? "text-blue-600 bg-blue-50"
-                  : "text-gray-600"
+                  ? "text-amber-700 bg-amber-50"
+                  : "text-stone-500"
               }`}
           >
             {item.icon}

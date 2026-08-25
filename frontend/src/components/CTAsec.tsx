@@ -6,41 +6,48 @@ import Link from "next/link";
 
 export function CTASection() {
   return (
-    <section className="py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-r from-amber-500 to-amber-600 rounded-3xl p-12 text-center text-white">
+    <section className="bg-cream pb-16 md:pb-24">
+      <div className="page-wrap">
+        <div className="relative overflow-hidden rounded-[2rem] bg-ink px-6 py-14 text-center text-white md:px-12 md:py-16">
+          <div className="pointer-events-none absolute inset-0 opacity-30 grid-fade" />
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-amber-400/20 blur-3xl" />
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
+            className="relative"
           >
-            <h2 className="text-3xl md:text-4xl font-extrabold mb-6">
-              Start Your Learning Journey Today
-            </h2>
-            <p className="text-lg mb-8 max-w-2xl mx-auto">
-              Join thousands of successful students who transformed their careers with CITN.
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.22em] text-amber-300">
+              Admissions open
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">
+              Start your learning journey today
+            </h2>
+            <p className="mx-auto mt-4 max-w-2xl text-base text-white/70 md:text-lg">
+              Join students from Asola, Fatehpur Beri, Chattarpur and Mehrauli
+              who chose practical classroom training at CITN.
+            </p>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/courses">
                 <Button
                   size="lg"
-                  className="px-10 bg-white text-amber-600 hover:bg-gray-100 font-bold"
+                  className="h-12 rounded-full bg-amber-500 px-8 font-bold text-ink hover:bg-amber-400"
                 >
-                  Browse Courses
+                  Browse courses
                 </Button>
               </Link>
               <Link href="/contact">
                 <Button
                   size="lg"
                   variant="outline"
-                  className="px-10 bg-white text-amber-600 hover:bg-gray-100 font-bold"
+                  className="h-12 rounded-full border-white/20 bg-transparent px-8 font-bold text-white hover:bg-white/10"
                 >
-                  Contact Us
+                  Contact admissions
                 </Button>
               </Link>
             </div>
-            <p className="mt-8 text-sm opacity-90">
-              Limited seats available • Next batch starting soon
+            <p className="mt-6 text-sm text-white/50">
+              Limited seats · Next batch starting soon · Free counselling
             </p>
           </motion.div>
         </div>

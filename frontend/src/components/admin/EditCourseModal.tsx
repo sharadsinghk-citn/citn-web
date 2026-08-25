@@ -16,13 +16,24 @@ export default function EditCourseModal({
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
+  const [categories, setCategories] = useState<any[]>([]);
+  const [tags, setTags] = useState<any[]>([]);
+  const [selectedTags, setSelectedTags] = useState<number[]>([]);
+
   const [formData, setFormData] = useState({
     CourseName: "",
     CourseFees: "",
     CourseDuration: "",
     CourseDescription: "",
     OnWeb: true,
-    Active: true, // ✅ NEW
+    Active: true,
+    CategoryId: "",
+    CourseLevel: "",
+    CourseType: "",
+    Keywords: "",
+    Featured: false,
+    DiscountedFee: "",
+    Certificate: false,
   });
 
   /* ================= INIT ================= */
@@ -36,6 +47,23 @@ export default function EditCourseModal({
       CourseDescription: course.CourseDescription || "",
       OnWeb: course.OnWeb === 1 || course.OnWeb === true,
       Active: course.Active === 1 || course.Active === true,
+      CategoryId: course.CategoryId || "",
+      CourseLevel: course.CourseLevel || "",
+      CourseType: course.CourseType || "",
+      Keywords: course.Keywords || "",
+      Featured: course.Featured === 1 || course.Featured === true,
+      DiscountedFee: course.DiscountedFee || "",
+      Certificate: course.Certificate === 1 || course.Certificate === true,
+    });
+
+    Promise.all([
+      fetch("/api/admin/cms/course-categories").then((r) => r.json()),
+      fetch("/api/admin/cms/course-tags").then((r) => r.json()),
+      fetch(`/api/admin/cms/courses/${course.CourseId}/meta`).then((r) => r.json()),
+    ]).then(([cats, t, meta]) => {
+      setCategories(Array.isArray(cats) ? cats : []);
+      setTags(Array.isArray(t) ? t : []);
+      setSelectedTags(Array.isArray(meta?.tags) ? meta.tags.map((x: any) => x.TagId) : []);
     });
 
     if (course.CoursePoster) {
@@ -67,6 +95,7 @@ export default function EditCourseModal({
       form.append(k, v.toString())
     );
     if (posterFile) form.append("poster", posterFile);
+    form.append("TagIds", selectedTags.join(","));
 
     try {
       const res = await fetch(`/api/admin/courses/${course.CourseId}`, {

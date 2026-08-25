@@ -59,7 +59,7 @@ export default function MobileNavbar({ onOpenMenu }: { onOpenMenu: () => void })
   };
 
   return (
-    <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg z-40 safe-area-bottom">
+    <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-border shadow-lg z-40 safe-area-bottom">
       <div className="flex items-center justify-around h-16 px-2">
         {mobileMenuItems.map((item) => (
           <button
@@ -67,11 +67,11 @@ export default function MobileNavbar({ onOpenMenu }: { onOpenMenu: () => void })
             onClick={() => handleNavigation(item.href, item.isMore)}
             className={`flex flex-col items-center justify-center p-2 flex-1 min-w-0 ${
               isActive(item.href) 
-                ? "text-blue-600 bg-blue-50 rounded-lg" 
-                : "text-gray-600 hover:text-blue-500"
+                ? "text-amber-700 bg-amber-50 rounded-lg" 
+                : "text-stone-500 hover:text-amber-600"
             } transition-colors duration-200`}
           >
-            <div className={`${isActive(item.href) ? "text-blue-600" : "text-gray-500"}`}>
+            <div className={`${isActive(item.href) ? "text-amber-700" : "text-stone-400"}`}>
               {item.icon}
             </div>
             <span className="text-xs mt-1 font-medium truncate w-full text-center">
