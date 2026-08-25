@@ -60,7 +60,16 @@ export default function AdminSocialPage() {
           <p className="text-sm text-neutral-500">Instagram posts and reels for the public site</p>
         </div>
         <button
-          onClick={() => setEditing({ Url: "", Published: true, Placement: "homepage", ContentType: "reel" })}
+          onClick={() =>
+            setEditing({
+              Url: "",
+              Published: true,
+              Featured: false,
+              Placement: "homepage",
+              ContentType: "reel",
+              DisplayOrder: items.length + 1,
+            })
+          }
           className="inline-flex items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm text-white"
         >
           <Plus size={16} /> Add post
@@ -75,7 +84,8 @@ export default function AdminSocialPage() {
               <th className="p-3">Title</th>
               <th className="p-3">Type</th>
               <th className="p-3">Placement</th>
-              <th className="p-3">Status</th>
+              <th className="p-3">Published</th>
+              <th className="p-3">Order</th>
               <th className="p-3"></th>
             </tr>
           </thead>
@@ -97,11 +107,13 @@ export default function AdminSocialPage() {
                 </td>
                 <td className="p-3 capitalize">{item.ContentType}</td>
                 <td className="p-3">{item.Placement}</td>
-                <td className="p-3">
+                <td className="p-3 space-x-1">
                   <Badge tone={item.Published ? "green" : "gray"}>
-                    {item.Published ? "Published" : "Hidden"}
+                    {item.Published ? "Yes" : "No"}
                   </Badge>
+                  {item.Featured ? <Badge tone="orange">Featured</Badge> : null}
                 </td>
+                <td className="p-3">{item.DisplayOrder ?? 0}</td>
                 <td className="p-3">
                   <button className="mr-2" onClick={() => setEditing(item)}>
                     <Pencil size={16} />

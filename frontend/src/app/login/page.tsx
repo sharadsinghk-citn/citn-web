@@ -5,7 +5,17 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import Image from "next/image";
-import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Lock,
+  MapPin,
+  Monitor,
+  Sparkles,
+  UserRound,
+} from "lucide-react";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -62,88 +72,164 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#fafafa] px-5 pt-24 pb-16">
-      <div className="w-full max-w-md border border-neutral-200 bg-white p-8 shadow-[8px_8px_0_0_#171717]">
-        <div className="flex items-center gap-3">
-          <Image src="/logo2.png" alt="CITN logo" width={44} height={44} className="object-contain" />
-          <div className="leading-tight">
-            <p className="text-sm font-semibold text-neutral-950">Centre For Information</p>
-            <p className="text-xs text-neutral-500">Technology And Network</p>
-          </div>
-        </div>
-        <h1 className="mt-6 text-2xl font-semibold text-neutral-950">Sign in</h1>
-        <p className="mt-1 text-sm text-neutral-500">
-          Students, teachers and admins can access their portal here.
-        </p>
+    <main className="mesh-grid relative min-h-screen overflow-hidden px-4 pb-16 pt-28 sm:px-6">
+      <div className="pointer-events-none absolute -left-16 top-24 h-56 w-56 bg-orange-400/20 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-10 right-0 h-64 w-64 bg-orange-500/10 blur-3xl" />
 
-        <form onSubmit={handleLogin} className="mt-8 space-y-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-              Username
-            </label>
-            <input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              disabled={loading}
-              className="w-full border border-neutral-200 px-4 py-3 text-sm outline-none focus:border-orange-400"
-              placeholder="Enter username"
-            />
+      <div className="relative mx-auto grid min-h-[calc(100vh-9rem)] w-full max-w-5xl overflow-hidden border border-neutral-200 bg-white shadow-[10px_10px_0_0_#171717] lg:grid-cols-[1.05fr_0.95fr]">
+        <aside className="relative hidden overflow-hidden bg-neutral-950 text-white lg:flex lg:flex-col lg:justify-between">
+          <div className="absolute inset-0 opacity-30 [background-image:linear-gradient(to_right,rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:36px_36px]" />
+          <div className="absolute -right-10 -top-10 h-40 w-40 bg-orange-500" />
+          <div className="absolute bottom-16 left-10 h-16 w-16 border-2 border-orange-400" />
+          <div className="absolute bottom-8 right-8 h-3 w-24 bg-orange-500" />
+
+          <div className="relative z-10 p-10">
+            <div className="inline-flex items-center gap-2 border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-300">
+              <Sparkles size={13} />
+              CITN portal
+            </div>
+            <h1 className="font-display mt-8 max-w-sm text-4xl font-semibold leading-[1.12] tracking-tight">
+              Welcome back to the classroom.
+            </h1>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/65">
+              Continue your computer, Tally and spoken English journey from
+              Fatehpur Beri — same desk, same trainers, since 2009.
+            </p>
           </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={loading}
-                className="w-full border border-neutral-200 px-4 py-3 pr-11 text-sm outline-none focus:border-orange-400"
-                placeholder="Enter password"
-              />
+
+          <div className="relative z-10 grid grid-cols-3 border-t border-white/10">
+            {[
+              { value: "15+", label: "Years" },
+              { value: "1000+", label: "Students" },
+              { value: "20+", label: "Courses" },
+            ].map((stat) => (
+              <div key={stat.label} className="border-r border-white/10 px-6 py-6 last:border-r-0">
+                <p className="text-2xl font-semibold text-white">{stat.value}</p>
+                <p className="mt-1 text-xs uppercase tracking-[0.16em] text-white/50">
+                  {stat.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </aside>
+
+        <section className="relative flex flex-col justify-center px-6 py-8 sm:px-10 sm:py-12">
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <Image
+              src="/logo2.png"
+              alt="CITN logo"
+              width={44}
+              height={44}
+              className="object-contain"
+            />
+            <div className="leading-tight">
+              <p className="text-sm font-semibold text-neutral-950">
+                Centre For Information
+              </p>
+              <p className="text-xs text-neutral-500">Technology And Network</p>
+            </div>
+          </div>
+
+          <div className="hidden items-center gap-3 lg:flex">
+            <span className="inline-flex h-10 w-10 items-center justify-center bg-orange-500 text-white">
+              <Monitor size={18} />
+            </span>
+            <div className="leading-tight">
+              <p className="text-sm font-semibold text-neutral-950">Sign in</p>
+              <p className="flex items-center gap-1 text-xs text-neutral-500">
+                <MapPin size={11} />
+                Asola Fatehpur Beri
+              </p>
+            </div>
+          </div>
+
+          <h2 className="font-display mt-6 text-3xl font-semibold tracking-tight text-neutral-950">
+            Enter your portal
+          </h2>
+
+          <form onSubmit={handleLogin} className="mt-8 space-y-4">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                Username
+              </label>
+              <div className="relative">
+                <UserRound
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
+                />
+                <input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  disabled={loading}
+                  autoComplete="username"
+                  className="w-full border border-neutral-200 bg-white px-4 py-3 pl-10 text-sm outline-none transition focus:border-orange-400"
+                  placeholder="Enter username"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                Password
+              </label>
+              <div className="relative">
+                <Lock
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
+                />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
+                  autoComplete="current-password"
+                  className="w-full border border-neutral-200 bg-white px-4 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-orange-400"
+                  placeholder="Enter password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400"
+                  tabIndex={-1}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <div className="flex items-start gap-2 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400"
-                tabIndex={-1}
+                onClick={() => router.push("/forgot-password")}
+                className="text-sm text-orange-700 hover:underline"
               >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                Forgot password?
               </button>
             </div>
-          </div>
 
-          {error && (
-            <div className="flex items-start gap-2 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-              <AlertCircle size={16} className="mt-0.5" />
-              {error}
-            </div>
-          )}
-
-          <div className="flex justify-end">
             <button
-              type="button"
-              onClick={() => router.push("/forgot-password")}
-              className="text-sm text-orange-700 hover:underline"
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full gap-2 disabled:opacity-60"
             >
-              Forgot password?
+              {loading ? "Signing in..." : "Sign in"}
+              {!loading && <ArrowRight size={16} />}
             </button>
-          </div>
+          </form>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full disabled:opacity-60"
-          >
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-xs text-neutral-400">
-          <Link href="/" className="hover:text-neutral-700">
-            Back to website
-          </Link>
-        </p>
+          <p className="mt-8 text-center text-xs text-neutral-400">
+            <Link href="/" className="hover:text-neutral-700">
+              Back to website
+            </Link>
+          </p>
+        </section>
       </div>
     </main>
   );
