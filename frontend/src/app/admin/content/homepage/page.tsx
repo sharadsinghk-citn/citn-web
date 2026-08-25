@@ -152,7 +152,33 @@ function toLocal(value?: string) {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-function Table({ rows, imageKey, titleKey, extra, onEdit, onDelete }: any) {
+type HomepageRow = {
+  SlideId?: number;
+  PromoId?: number;
+  ImageUrl?: string;
+  Heading?: string;
+  Title?: string;
+  Published?: boolean | number;
+  LiveStatus?: string;
+  DisplayOrder?: number;
+  [key: string]: unknown;
+};
+
+function Table({
+  rows,
+  imageKey,
+  titleKey,
+  extra,
+  onEdit,
+  onDelete,
+}: {
+  rows: HomepageRow[];
+  imageKey: keyof HomepageRow;
+  titleKey: keyof HomepageRow;
+  extra: (row: HomepageRow) => React.ReactNode;
+  onEdit: (row: HomepageRow) => void;
+  onDelete: (row: HomepageRow) => void | Promise<void>;
+}) {
   return (
     <div className="overflow-x-auto rounded-xl border bg-white">
       <table className="w-full text-sm">
@@ -166,20 +192,28 @@ function Table({ rows, imageKey, titleKey, extra, onEdit, onDelete }: any) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row: any) => (
-            <tr key={row.SlideId || row.PromoId} className="border-t">
-              <td className="p-3">
-                {row[imageKey] ? <img src={mediaUrl(row[imageKey])} className="h-12 w-20 rounded object-cover" alt="" /> : "—"}
-              </td>
-              <td className="p-3 font-medium">{row[titleKey] || "Untitled"}</td>
-              <td className="p-3">{extra(row)}</td>
-              <td className="p-3">{row.DisplayOrder}</td>
-              <td className="p-3">
-                <button className="mr-2" onClick={() => onEdit(row)}><Pencil size={16} /></button>
-                <button className="text-rose-600" onClick={() => onDelete(row)}><Trash2 size={16} /></button>
-              </td>
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const image = row[imageKey];
+            const title = row[titleKey];
+            return (
+              <tr key={String(row.SlideId || row.PromoId)} className="border-t">
+                <td className="p-3">
+                  {typeof image === "string" ? (
+                    <img src={mediaUrl(image)} className="h-12 w-20 rounded object-cover" alt="" />
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="p-3 font-medium">{typeof title === "string" && title ? title : "Untitled"}</td>
+                <td className="p-3">{extra(row)}</td>
+                <td className="p-3">{String(row.DisplayOrder ?? "")}</td>
+                <td className="p-3">
+                  <button className="mr-2" onClick={() => onEdit(row)}><Pencil size={16} /></button>
+                  <button className="text-rose-600" onClick={() => onDelete(row)}><Trash2 size={16} /></button>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
