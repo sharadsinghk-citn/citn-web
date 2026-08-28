@@ -14,17 +14,39 @@ const config = {
   },
   requestTimeout: 60000,
   port: 1433,
+  // 🔧 Connection pooling — one shared pool for the whole process.
+  // Important on a single self-hosted machine: caps concurrent
+  // connections instead of letting them grow unbounded.
+  pool: {
+    max: 10,
+    min: 0,
+    idleTimeoutMillis: 30000,
+  },
 };
 
-const connectDB = async () => {
-  try {
-    const pool = await mssql.connect(config);
-    console.log("Database connected");
-    return pool;
-  } catch (err) {
-    console.error("DB Connection Error:", err);
-    process.exit(1);
+// Single shared pool promise. Every caller of connectDB() reuses the
+// SAME pool — no reconnect, no per-request logging.
+let poolPromise = null;
+
+const connectDB = () => {
+  if (!poolPromise) {
+    poolPromise = new mssql.ConnectionPool(config)
+      .connect()
+      .then((pool) => {
+        console.log("✅ Database pool created");
+        pool.on("error", (err) => {
+          console.error("DB Pool Error:", err.message);
+        });
+        return pool;
+      })
+      .catch((err) => {
+        // Reset so the next request can retry instead of caching a
+        // permanently rejected promise.
+        poolPromise = null;
+        throw err;
+      });
   }
+  return poolPromise;
 };
 
 module.exports = { connectDB, config };

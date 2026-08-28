@@ -152,6 +152,19 @@ function makeRequest() {
         if (inputs.type !== undefined) rows = rows.filter((c) => c.CertificateType === inputs.type);
         if (inputs.status !== undefined) rows = rows.filter((c) => c.Status === inputs.status);
         rows = [...rows].sort((a, b) => b.CreatedOn - a.CreatedOn);
+
+        // Paginated variant: OFFSET x ROWS FETCH NEXT y ROWS ONLY
+        const pageMatch = sql.match(/OFFSET (\d+) ROWS FETCH NEXT (\d+) ROWS ONLY/);
+        if (pageMatch) {
+          const offset = parseInt(pageMatch[1], 10);
+          const fetchN = parseInt(pageMatch[2], 10);
+          const totalCount = rows.length;
+          return {
+            recordset: rows
+              .slice(offset, offset + fetchN)
+              .map((r) => ({ ...r, TotalCount: totalCount })),
+          };
+        }
         return { recordset: rows.map((r) => ({ ...r })) };
       }
 
@@ -302,6 +315,15 @@ const server = app.listen(0, async () => {
   check("search by student name", l3.data.length === 2, l3.data.length);
   const l4 = await j("GET", "/admin/list?type=diploma");
   check("filter by type", l4.data.length === 1 && l4.data[0].CertificateType === "diploma");
+
+  console.log("\n4b) Server-side pagination");
+  const p1 = await j("GET", "/admin/list?page=1&pageSize=1");
+  check("paginated shape {items,total}", Array.isArray(p1.data.items) && p1.data.total === 2, p1.data);
+  check("page 1 has 1 item", p1.data.items.length === 1);
+  const p2 = await j("GET", "/admin/list?page=2&pageSize=1");
+  check("page 2 has the other item", p2.data.items.length === 1 && p2.data.items[0].CertificateId !== p1.data.items[0].CertificateId, p2.data);
+  const p3 = await j("GET", "/admin/list?page=3&pageSize=1");
+  check("page past end is empty", p3.data.items.length === 0);
 
   console.log("\n5) Stats");
   const st = await j("GET", "/admin/stats");

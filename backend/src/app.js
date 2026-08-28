@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const compression = require("compression");
 const { connectDB } = require("./config/db");
 const authRoutes = require("./routes/auth");
 const adminRoutes = require("./routes/admin");
@@ -11,6 +12,10 @@ const path = require("path");
 const app = express();
 
 /* ---------------- MIDDLEWARE ---------------- */
+
+// 🗜️ Gzip compression — large JSON lists (students, certificates,
+// enrollments) shrink ~90%+. Tiny responses (<1KB) are not compressed.
+app.use(compression({ threshold: 1024 }));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -66,6 +71,9 @@ app.use(cookieParser());
     const { ensureCertificateSchema } = require("./scripts/ensureCertificateSchema");
     await ensureCertificateSchema();
     console.log("✅ Certificate schema ready");
+    const { ensurePerformanceIndexes } = require("./scripts/ensurePerformanceIndexes");
+    await ensurePerformanceIndexes();
+    console.log("✅ Performance indexes ready");
   } catch (err) {
     console.error("❌ DB connection failed:", err.message);
     process.exit(1);
@@ -85,12 +93,25 @@ app.use("/api/students", require("./routes/students"));
 app.use("/api/teacher", require("./routes/teacher"));
 
 /* ---------------- STATIC FILES ---------------- */
+// Cache headers: browsers keep static assets instead of re-downloading
+// them on every navigation (big win for a single self-hosted server).
+// Generated certificate files have unique timestamped names → safe to
+// cache long-term.
 
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use("/images", express.static(path.join(__dirname, "images")));
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"), { maxAge: "1d" })
+);
+app.use(
+  "/images",
+  express.static(path.join(__dirname, "images"), { maxAge: "1d" })
+);
 app.use(
   "/certificates",
-  express.static(path.join(__dirname, "certificates/generated"))
+  express.static(path.join(__dirname, "certificates/generated"), {
+    maxAge: "7d",
+    immutable: true,
+  })
 );
 
 /* ---------------- SERVER ---------------- */

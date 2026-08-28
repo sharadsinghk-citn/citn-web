@@ -41,7 +41,6 @@ router.post("/login", async (req, res) => {
     let role = "student";
     if (user.UserTypeId === 1) role = "admin";
     if (user.UserTypeId === 2) role = "teacher";
-console.log("🔑 SIGN SECRET:", process.env.JWT_SECRET);
 
     const token = jwt.sign(
       {
@@ -56,8 +55,6 @@ console.log("🔑 SIGN SECRET:", process.env.JWT_SECRET);
       process.env.JWT_SECRET,
       { expiresIn: "12h" }
     );
-    console.log("🔑 SIGN SECRET:", process.env.JWT_SECRET);
-
 
     res.json({
       message: "Login successful",

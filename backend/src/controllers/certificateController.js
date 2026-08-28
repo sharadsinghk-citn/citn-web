@@ -23,10 +23,15 @@ const {
    HELPERS
 ====================================================== */
 
-function mapCertificate(row, req) {
+function mapCertificate(row, req, options = {}) {
   if (!row) return null;
 
   const host = req ? `${req.protocol}://${req.get("host")}` : "";
+
+  // Disk checks cost 2 fs syscalls per row — only do them for single
+  // record views (details/download). For lists, presence of the stored
+  // file name is authoritative enough.
+  const checkDisk = options.checkDisk === true;
 
   return {
     CertificateId: row.CertificateId,
@@ -46,8 +51,8 @@ function mapCertificate(row, req) {
     GeneratedByName: row.GeneratedByName,
     CreatedOn: row.CreatedOn,
     UpdatedOn: row.UpdatedOn,
-    HasPdf: generatedFileExists(row.PdfFileName),
-    HasDocx: generatedFileExists(row.DocxFileName),
+    HasPdf: checkDisk ? generatedFileExists(row.PdfFileName) : Boolean(row.PdfFileName),
+    HasDocx: checkDisk ? generatedFileExists(row.DocxFileName) : Boolean(row.DocxFileName),
     PdfUrl:
       row.PdfFileName && host
         ? `${host}/certificates/${row.PdfFileName}`
@@ -178,7 +183,7 @@ exports.generateCertificate = async (req, res) => {
         }
       }
 
-      const mapped = mapCertificate(existing, req);
+      const mapped = mapCertificate(existing, req, { checkDisk: true });
       return res.json({
         success: true,
         alreadyExists: true,
@@ -314,7 +319,7 @@ exports.generateCertificate = async (req, res) => {
       throw lastError || new Error("Could not allocate a unique certificate number");
     }
 
-    const mapped = mapCertificate(inserted, req);
+    const mapped = mapCertificate(inserted, req, { checkDisk: true });
 
     res.status(201).json({
       success: true,
@@ -372,6 +377,38 @@ exports.listCertificates = async (req, res) => {
       where += " AND CAST(c.CreatedOn AS DATE) <= @to";
     }
 
+    /* ---------- SERVER-SIDE PAGINATION ----------
+       When ?page= is provided, return { items, total, page, pageSize }
+       using OFFSET/FETCH so only one page of rows leaves the database.
+       Without ?page= the legacy array response is preserved. */
+    const page = parseInt(req.query.page, 10);
+
+    if (page > 0) {
+      const pageSize = Math.min(
+        Math.max(parseInt(req.query.pageSize, 10) || 20, 1),
+        100
+      );
+      const offset = (page - 1) * pageSize;
+
+      const result = await request.query(`
+        SELECT c.*, COUNT(*) OVER() AS TotalCount
+        FROM dbo.StudentCertificate c
+        ${where}
+        ORDER BY c.CreatedOn DESC
+        OFFSET ${offset} ROWS FETCH NEXT ${pageSize} ROWS ONLY
+      `);
+
+      const total = result.recordset[0]?.TotalCount || 0;
+
+      return res.json({
+        items: result.recordset.map((row) => mapCertificate(row, req)),
+        total,
+        page,
+        pageSize,
+      });
+    }
+
+    // Legacy (non-paginated) shape for backward compatibility
     const result = await request.query(`
       SELECT c.*
       FROM dbo.StudentCertificate c
@@ -445,7 +482,7 @@ exports.getCertificateDetails = async (req, res) => {
       return res.status(404).json({ message: "Certificate not found" });
     }
 
-    res.json(mapCertificate(row, req));
+    res.json(mapCertificate(row, req, { checkDisk: true }));
   } catch (err) {
     console.error("Certificate Details Error:", err);
     res.status(500).json({ message: err.message });

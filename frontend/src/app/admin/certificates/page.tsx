@@ -125,11 +125,25 @@ export default function CertificatesPage() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const PAGE_SIZE = 20;
 
   const [selectedCert, setSelectedCert] = useState<CertificateRecord | null>(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Stats change rarely — fetched separately so typing in the search
+  // box doesn't re-run the aggregate queries on every keystroke.
+  const fetchStats = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/admin/certificate/stats`, { cache: "no-store" });
+      if (res.ok) setStats(await res.json());
+    } catch {
+      /* stats are non-critical; list errors are surfaced separately */
+    }
+  }, []);
 
   const fetchCertificates = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -141,13 +155,13 @@ export default function CertificatesPage() {
         if (search.trim()) params.set("search", search.trim());
         if (typeFilter !== "all") params.set("type", typeFilter);
         if (statusFilter !== "all") params.set("status", statusFilter);
+        params.set("page", String(page));
+        params.set("pageSize", String(PAGE_SIZE));
 
-        const [listRes, statsRes] = await Promise.all([
-          fetch(`/api/admin/certificate/list?${params.toString()}`, {
-            cache: "no-store",
-          }),
-          fetch(`/api/admin/certificate/stats`, { cache: "no-store" }),
-        ]);
+        const listRes = await fetch(
+          `/api/admin/certificate/list?${params.toString()}`,
+          { cache: "no-store" }
+        );
 
         if (!listRes.ok) {
           const err = await listRes.json().catch(() => ({}));
@@ -155,10 +169,14 @@ export default function CertificatesPage() {
         }
 
         const listData = await listRes.json();
-        setCertificates(Array.isArray(listData) ? listData : []);
 
-        if (statsRes.ok) {
-          setStats(await statsRes.json());
+        // Paginated shape { items, total } (legacy array kept as fallback)
+        if (Array.isArray(listData)) {
+          setCertificates(listData);
+          setTotal(listData.length);
+        } else {
+          setCertificates(Array.isArray(listData.items) ? listData.items : []);
+          setTotal(listData.total || 0);
         }
       } catch (err: any) {
         setListError(err.message || "Failed to load certificates");
@@ -166,10 +184,20 @@ export default function CertificatesPage() {
         setListLoading(false);
       }
     },
-    [search, typeFilter, statusFilter]
+    [search, typeFilter, statusFilter, page]
   );
 
-  // Initial + filter-driven fetch (search debounced)
+  // Stats: once on mount
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
+
+  // Reset to page 1 when filters/search change
+  useEffect(() => {
+    setPage(1);
+  }, [search, typeFilter, statusFilter]);
+
+  // List fetch (search debounced)
   useEffect(() => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
@@ -212,6 +240,7 @@ export default function CertificatesPage() {
       toast.success(data.message || `Certificate marked as ${status}`);
       setSelectedCert(data.certificate);
       fetchCertificates({ silent: true });
+      fetchStats();
     } catch (err: any) {
       toast.error(err.message || "Failed to update status");
     } finally {
@@ -335,6 +364,7 @@ export default function CertificatesPage() {
 
         // Refresh the management list so the new record shows up instantly
         fetchCertificates({ silent: true });
+        fetchStats();
       } else if (data.previewUrl) {
         // Backward-compatible fallback
         window.open(data.previewUrl, "_blank");
@@ -462,7 +492,10 @@ export default function CertificatesPage() {
             </select>
 
             <button
-              onClick={() => fetchCertificates()}
+              onClick={() => {
+                fetchCertificates();
+                fetchStats();
+              }}
               className="flex items-center justify-center gap-2 border rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-gray-50"
             >
               <RefreshCw size={15} className={listLoading ? "animate-spin" : ""} />
@@ -577,11 +610,39 @@ export default function CertificatesPage() {
           </div>
 
           {!listLoading && !listError && certificates.length > 0 && (
-            <p className="text-xs text-gray-500">
-              Showing {certificates.length} certificate
-              {certificates.length === 1 ? "" : "s"} • Records are stored
-              permanently and remain available across sessions.
-            </p>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <p className="text-xs text-gray-500">
+                Showing {(page - 1) * PAGE_SIZE + 1}–
+                {Math.min(page * PAGE_SIZE, total)} of {total} certificate
+                {total === 1 ? "" : "s"} • Records are stored permanently and
+                remain available across sessions.
+              </p>
+              {total > PAGE_SIZE && (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    className="border rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-gray-50 disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-sm text-gray-600">
+                    Page {page} of {Math.max(1, Math.ceil(total / PAGE_SIZE))}
+                  </span>
+                  <button
+                    onClick={() =>
+                      setPage((p) =>
+                        p < Math.ceil(total / PAGE_SIZE) ? p + 1 : p
+                      )
+                    }
+                    disabled={page >= Math.ceil(total / PAGE_SIZE)}
+                    className="border rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-gray-50 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}

@@ -215,9 +215,11 @@ useEffect(() => {
       // Fetch profile photo
       fetchProfilePhoto(profileData);
 
-      // Fetch all data in parallel
+      // Fetch all data in parallel — each dataset is fetched exactly
+      // once; stats are derived from the same results (previously
+      // courses & marks were fetched twice, plus a dead request to
+      // /api/fees/installments/1).
       await Promise.allSettled([
-        fetchStudentStats(profileData.StudentId),
         fetchStudentCourses(profileData.StudentId),
         fetchFeeHistory(profileData.StudentId),
         fetchMarkHistory(profileData.StudentId),
@@ -273,39 +275,23 @@ useEffect(() => {
   };
 
 
-  const fetchStudentStats = async (studentId: number) => {
-    try {
-      const [coursesRes, feesRes, marksRes] = await Promise.all([
-        fetch(`/api/student/my/courses`, { credentials: "include" }),
-        fetch(`/api/fees/installments/1`, { credentials: "include" }),
-        fetch(`/api/student/my/marks`, { credentials: "include" }),
-      ]);
+  // 📊 Stats derived from already-fetched data — no extra API calls
+  useEffect(() => {
+    setStats(prev => ({ ...prev, totalCourses: courses.length }));
+  }, [courses]);
 
-      const coursesData = coursesRes.ok ? await coursesRes.json() : [];
-      const feesData = feesRes.ok ? await feesRes.json() : { TotalPaid: 0, PendingFee: 0, TotalFee: 0 };
-      const marksData = marksRes.ok ? await marksRes.json() : [];
-
-      const totalCourses = Array.isArray(coursesData) ? coursesData.length : 0;
-
-      
-      let averageMarks = 0;
-      if (Array.isArray(marksData) && marksData.length > 0) {
-        const total = marksData.reduce((sum: number, mark: any) =>
-          sum + (mark.Percentage || mark.ObtainedMarks || 0), 0
-        );
-        averageMarks = Math.round(total / marksData.length);
-      }
-
-setStats(prev => ({
-  ...prev,
-  totalCourses,
-  averageMarks,
-}));
-
-    } catch (err) {
-      console.error("Error fetching stats:", err);
+  useEffect(() => {
+    let averageMarks = 0;
+    if (markHistory.length > 0) {
+      const total = markHistory.reduce(
+        (sum: number, mark: any) =>
+          sum + (mark.Percentage || (mark as any).ObtainedMarks || 0),
+        0
+      );
+      averageMarks = Math.round(total / markHistory.length);
     }
-  };
+    setStats(prev => ({ ...prev, averageMarks }));
+  }, [markHistory]);
 
   const calculateFeeStats = (courses: Course[], feeHistory: FeeRecord[]) => {
   const totalCourseFees = courses.reduce(
