@@ -117,5 +117,28 @@ router.post(
   admin.previewCertificate
 );
 
+/* ======================================================
+   CERTIFICATE MANAGEMENT (persistent, database-backed)
+====================================================== */
+const certificate = require("../controllers/certificateController");
+
+// Generate + permanently save a certificate record
+router.post("/certificate/generate", roleCheck("admin"), certificate.generateCertificate);
+
+// List / search / filter all generated certificates
+router.get("/certificate/list", roleCheck("admin"), certificate.listCertificates);
+
+// Dynamic certificate statistics
+router.get("/certificate/stats", roleCheck("admin"), certificate.getCertificateStats);
+
+// Certificate details (keep AFTER /list and /stats)
+router.get("/certificate/:id", roleCheck("admin"), certificate.getCertificateDetails);
+
+// Download / inline-preview the stored certificate file
+router.get("/certificate/:id/download", roleCheck("admin"), certificate.downloadCertificateAdmin);
+
+// Revoke / restore a certificate
+router.put("/certificate/:id/status", roleCheck("admin"), certificate.updateCertificateStatus);
+
 
 module.exports = router;

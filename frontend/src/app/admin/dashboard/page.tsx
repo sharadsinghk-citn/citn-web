@@ -25,6 +25,7 @@ import {
   XCircle,
   DollarSign,
   RefreshCw,
+  Award,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -73,6 +74,12 @@ interface DashboardStats {
   currentMonthEarnings: number;
   currentYearEarnings: number;
   currentMonthPending: number;
+
+  // Certificates
+  totalCertificates: number;
+  certificatesToday: number;
+  certificatesThisMonth: number;
+  revokedCertificates: number;
 }
 
 interface FilterState {
@@ -110,6 +117,10 @@ export default function AdminDashboard() {
     currentMonthEarnings: 0,
     currentYearEarnings: 0,
     currentMonthPending: 0,
+    totalCertificates: 0,
+    certificatesToday: 0,
+    certificatesThisMonth: 0,
+    revokedCertificates: 0,
   });
 
   const [recentEnrollments, setRecentEnrollments] = useState<any[]>([]);
@@ -252,6 +263,11 @@ const currentMonthPending = pendingFeesData.reduce(
         currentMonthEarnings: currentMonthEarnings,
         currentYearEarnings: currentYearEarnings,
         currentMonthPending: currentMonthPending,
+
+        totalCertificates: statsRes?.certificates?.total || 0,
+        certificatesToday: statsRes?.certificates?.today || 0,
+        certificatesThisMonth: statsRes?.certificates?.thisMonth || 0,
+        revokedCertificates: statsRes?.certificates?.revoked || 0,
       });
   
     } catch (error) {
@@ -674,6 +690,19 @@ const currentMonthPending = pendingFeesData.reduce(
           }}
           subtitle={`${stats.totalTeachers > 0 ? Math.round((stats.teachersWithoutCourse / stats.totalTeachers) * 100) : 0}% of faculty`}
           color="orange"
+          loading={loading.stats}
+          small={true}
+        />
+        <StatsCard
+          title="Certificates Issued"
+          value={stats.totalCertificates}
+          icon={Award}
+          trend={{
+            value: stats.totalCertificates > 0 ? Math.round((stats.certificatesThisMonth / stats.totalCertificates) * 100) : 0,
+            isPositive: stats.certificatesThisMonth > 0
+          }}
+          subtitle={`${stats.certificatesToday} today, ${stats.certificatesThisMonth} this month${stats.revokedCertificates ? `, ${stats.revokedCertificates} revoked` : ""}`}
+          color="green"
           loading={loading.stats}
           small={true}
         />

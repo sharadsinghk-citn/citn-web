@@ -106,12 +106,36 @@ WHERE Active = 1;
       `)
     ]);
 
+    // 🎓 Certificate stats (from persistent StudentCertificate table)
+    let certificates = { total: 0, today: 0, thisMonth: 0, revoked: 0 };
+    try {
+      const certResult = await pool.request().query(`
+        SELECT
+          COUNT(*) AS total,
+          SUM(CASE WHEN CAST(CreatedOn AS DATE) = CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today,
+          SUM(CASE WHEN MONTH(CreatedOn) = MONTH(GETDATE()) AND YEAR(CreatedOn) = YEAR(GETDATE()) THEN 1 ELSE 0 END) AS thisMonth,
+          SUM(CASE WHEN Status = 'Revoked' THEN 1 ELSE 0 END) AS revoked
+        FROM dbo.StudentCertificate
+        WHERE Active = 1
+      `);
+      const c = certResult.recordset[0] || {};
+      certificates = {
+        total: c.total || 0,
+        today: c.today || 0,
+        thisMonth: c.thisMonth || 0,
+        revoked: c.revoked || 0
+      };
+    } catch (certErr) {
+      console.error("Certificate stats unavailable:", certErr.message);
+    }
+
     res.json({
       students: studentsResult.recordset[0],
       courses: coursesResult.recordset[0],
       teachers: teachersResult.recordset[0].total || 0,
       enrollments: enrollmentsResult.recordset[0],
-      earnings: earningsResult.recordset[0]
+      earnings: earningsResult.recordset[0],
+      certificates
     });
 
   } catch (err) {

@@ -63,6 +63,9 @@ app.use(cookieParser());
     const { ensureCmsSchema } = require("./scripts/ensureCmsSchema");
     await ensureCmsSchema();
     console.log("✅ CMS schema ready");
+    const { ensureCertificateSchema } = require("./scripts/ensureCertificateSchema");
+    await ensureCertificateSchema();
+    console.log("✅ Certificate schema ready");
   } catch (err) {
     console.error("❌ DB connection failed:", err.message);
     process.exit(1);

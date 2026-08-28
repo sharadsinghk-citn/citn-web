@@ -119,6 +119,24 @@ interface Course {
   Status: string;
 }
 
+interface CertificateRecord {
+  CertificateId: number;
+  CertificateNumber: string;
+  StudentId: number;
+  CourseId: number;
+  StudentName: string;
+  RegistrationNumber?: string;
+  CourseName?: string;
+  CertificateType: string;
+  Grade?: string;
+  IssueDate?: string;
+  CompletionDate?: string;
+  Status: string;
+  CreatedOn: string;
+  HasPdf: boolean;
+  HasDocx: boolean;
+}
+
 
 
 interface DashboardStats {
@@ -133,7 +151,7 @@ export default function StudentDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<"overview" | "courses" | "fees" | "marks" | "profile">(
+  const [activeTab, setActiveTab] = useState<"overview" | "courses" | "fees" | "marks" | "certificates" | "profile">(
     (searchParams.get('tab') as any) || "overview"
   );
   const [loading, setLoading] = useState(true);
@@ -149,6 +167,7 @@ export default function StudentDashboard() {
   const [feeHistory, setFeeHistory] = useState<FeeRecord[]>([]);
   const [markHistory, setMarkHistory] = useState<MarkRecord[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -202,6 +221,7 @@ useEffect(() => {
         fetchStudentCourses(profileData.StudentId),
         fetchFeeHistory(profileData.StudentId),
         fetchMarkHistory(profileData.StudentId),
+        fetchCertificates(),
       ]);
 
     } catch (err: any) {
@@ -372,9 +392,23 @@ const fetchFeeHistory = async (studentId: number) => {
     }
   };
 
+  // 🎓 Fetch already-generated certificates (retrieved from the
+  // database — never regenerated on view)
+  const fetchCertificates = async () => {
+    try {
+      const res = await fetch(`/api/student/certificates/my`, { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setCertificates(Array.isArray(data) ? data : []);
+      }
+    } catch (err) {
+      console.error("Error fetching certificates:", err);
+    }
+  };
 
 
-  const handleTabChange = (tab: "overview" | "courses" | "fees" | "marks" | "profile") => {
+
+  const handleTabChange = (tab: "overview" | "courses" | "fees" | "marks" | "certificates" | "profile") => {
     setActiveTab(tab);
   };
 
@@ -521,6 +555,7 @@ const fetchFeeHistory = async (studentId: number) => {
                     { id: "courses", label: "My Courses", icon: BookOpen, count: courses.length },
                     { id: "fees", label: "Fees", icon: CreditCard, count: feeHistory.filter(f => f.Status === "Paid").length },
                     { id: "marks", label: "Marks", icon: Award, count: markHistory.length },
+                    { id: "certificates", label: "My Certificates", icon: GraduationCap, count: certificates.length },
                   ].map((item) => {
                     const Icon = item.icon;
                     return (
@@ -613,6 +648,14 @@ const fetchFeeHistory = async (studentId: number) => {
                 <MarksTab
                   key="marks"
                   markHistory={markHistory}
+                  formatDate={formatDate}
+                />
+              )}
+
+              {activeTab === "certificates" && (
+                <CertificatesTab
+                  key="certificates"
+                  certificates={certificates}
                   formatDate={formatDate}
                 />
               )}
@@ -1306,6 +1349,135 @@ function MarksTab({ markHistory, formatDate }: any) {
 }
 
 // Enhanced Dashboard Skeleton
+/* ======================================================
+   MY CERTIFICATES TAB
+   Shows permanently stored certificates retrieved from the
+   database — the same certificate stays available on every
+   login, and is never regenerated on view.
+====================================================== */
+function CertificatesTab({ certificates, formatDate }: any) {
+  const typeLabels: Record<string, string> = {
+    basic: "Basic Certificate",
+    account: "Accounts Certificate",
+    diploma: "Diploma Certificate",
+    diploma_with_image: "Diploma With Image",
+    certificate_with_image: "Certificate With Image",
+  };
+
+  const viewCertificate = (cert: any) => {
+    window.open(
+      `/api/student/certificates/download/${cert.CertificateId}?format=pdf&inline=1`,
+      "_blank"
+    );
+  };
+
+  const downloadCertificate = (cert: any) => {
+    const format = cert.HasPdf ? "pdf" : "docx";
+    const a = document.createElement("a");
+    a.href = `/api/student/certificates/download/${cert.CertificateId}?format=${format}`;
+    a.download = `${cert.CertificateNumber}.${format}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast.success(`Downloading ${cert.CertificateNumber}`);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -20 }}
+      className="space-y-6"
+    >
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">My Certificates</h2>
+          <p className="text-gray-600 mt-1">
+            Your officially issued certificates — available anytime, even after
+            logging out and back in
+          </p>
+        </div>
+      </div>
+
+      {certificates.length === 0 ? (
+        <EmptyState
+          icon={GraduationCap}
+          title="No Certificates Yet"
+          description="Once your certificate is generated it will appear here permanently"
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {certificates.map((cert: any, index: number) => (
+            <motion.div
+              key={cert.CertificateId}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.05 }}
+            >
+              <Card className="border-0 shadow-lg rounded-2xl bg-white/80 backdrop-blur-sm h-full">
+                <CardContent className="p-6 flex flex-col h-full">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg">
+                      <Award className="h-6 w-6 text-white" />
+                    </div>
+                    <Badge
+                      className={
+                        cert.Status === "Issued"
+                          ? "bg-green-100 text-green-700 hover:bg-green-100"
+                          : "bg-red-100 text-red-700 hover:bg-red-100"
+                      }
+                    >
+                      {cert.Status}
+                    </Badge>
+                  </div>
+
+                  <h3 className="font-bold text-lg text-gray-900">
+                    {cert.CourseName || "Course Certificate"}
+                  </h3>
+                  <p className="text-sm text-gray-600 mb-3">
+                    {typeLabels[cert.CertificateType] || cert.CertificateType}
+                    {cert.Grade ? ` • Grade ${cert.Grade}` : ""}
+                  </p>
+
+                  <div className="bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-4">
+                    <p className="text-xs text-gray-500">Certificate ID</p>
+                    <p className="font-mono text-sm font-semibold text-amber-700">
+                      {cert.CertificateNumber}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center text-xs text-gray-500 mb-4 space-x-4">
+                    <span className="flex items-center">
+                      <Calendar className="h-3.5 w-3.5 mr-1" />
+                      Issued: {formatDate(cert.IssueDate || cert.CreatedOn)}
+                    </span>
+                  </div>
+
+                  <div className="mt-auto flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => viewCertificate(cert)}
+                    >
+                      <Eye className="h-4 w-4 mr-2" /> View
+                    </Button>
+                    <Button
+                      className="flex-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white"
+                      onClick={() => downloadCertificate(cert)}
+                    >
+                      <Download className="h-4 w-4 mr-2" /> Download
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
 function DashboardSkeleton() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50">

@@ -93,7 +93,7 @@ const menuItems = [
     ],
   },
   {
-    title: "Generate Certificate",
+    title: "Certificates",
     href: "/admin/certificates",
     icon: <Award size={18} />,
   },

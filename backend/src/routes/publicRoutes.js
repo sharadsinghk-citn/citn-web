@@ -2,9 +2,17 @@
 const express = require("express");
 const { connectDB } = require("../config/db");
 const cms = require("../controllers/cmsController");
+const certificate = require("../controllers/certificateController");
 const router = express.Router();
 
 router.get("/gallery", cms.publicGallery);
+
+// 🎓 Public certificate verification (limited, non-private fields only)
+router.get(
+  "/certificate/verify/:certificateNumber",
+  certificate.verifyCertificate
+);
+
 router.get("/social", cms.publicSocial);
 router.get("/homepage", cms.publicHomepage);
 router.get("/course-filters", cms.publicCourseFilters);
