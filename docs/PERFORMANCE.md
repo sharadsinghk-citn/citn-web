@@ -164,3 +164,173 @@ optimize" rule, no bundle surgery was done.
    loops) and were kept per the "don't change the UI" rule.
 4. Index effectiveness should be confirmed on the production SQL Server
    with `SET STATISTICS IO ON` once real data volumes are present.
+
+---
+
+# Phase 4 — Real-World Performance Validation (2026-08-28)
+
+**Question answered:** is the application actually fast when a real user
+operates it — not just in isolated unit benchmarks?
+
+## Methodology (and what is real vs simulated)
+
+The full production stack was run end-to-end in the validation sandbox:
+
+* **Real** Express backend (`src/app.js` unmodified — all routes, JWT auth,
+  bcrypt, compression, serialization).
+* **Real** Next.js production server (`next build` + `next start`) — every
+  request goes through the real proxy route handlers with real cookie auth.
+* **Real HTTP** for every number below (no mocked fetches).
+* **Simulated:** only the SQL Server driver (`config/db.js`) was replaced
+  in-process with a fake serving realistic volumes (3,000 students,
+  40 courses, 800 enrollments, 800 certificates, 60 employees) using this
+  **stated latency model** (approximates a warm local SQL Server):
+  indexed lookup 2 ms · per-student set 3 ms · aggregate over 3k rows
+  10–12 ms · full student list 35 ms · pending-fees aggregation 25 ms ·
+  enrollments TOP 50 5 ms / full 15 ms · certificate page 4 ms.
+* **Could not be measured here** (and is honestly not claimed):
+  real SQL Server query timings/plans → run `docs/sql/perf-validation.sql`
+  on the production PC; browser Time-To-Interactive → browser downloads are
+  blocked in the sandbox; run `backend/test/ttiBench.browser.js` on the
+  production PC (instructions inside the file).
+* All times below are **localhost** times: they exclude real network RTT and
+  bandwidth, which makes the payload-size fixes *more* important in
+  production, not less (528 KB at 50 Mbps ≈ 85 ms transfer alone; far worse
+  on Wi-Fi/mobile).
+* "Teams" pages were requested in the test plan but **do not exist in this
+  codebase** — nothing to measure.
+
+Harness: `backend/test/fakeDb.js`, `e2eHarness.js`, `flowBench.js`,
+`loadTest.js` (all committed, re-runnable).
+
+## Critical findings — real bugs found by measuring
+
+| # | Finding (measured) | Root cause | Fix shipped |
+|---|--------------------|-----------|-------------|
+| 1 | **The proxy layer silently destroyed all compression.** Browser received 528,112 B for the students list vs 22,357 B served by Express. Admin dashboard = **800.6 KB** per load instead of ~50 KB. | Next route handlers `fetch()` the backend (undici auto-decompresses), then re-serialize with `NextResponse.json()`; Next.js does **not** compress route-handler responses (verified empirically — HTML pages were gzipped, API routes were not). | `frontend/src/lib/gzipJson.ts` — gzips JSON >1 KB in the proxy when the client accepts gzip; applied to the 5 catch-all proxies and the hot specific routes (students, students/[id], courses, employees, enrollments, fees/pending, attendance, marks). |
+| 2 | **`/api/enrollments` proxy dropped the query string.** `?limit=50` was ignored → 800 rows / **218.8 KB** on every admin dashboard load instead of 50 rows / 1.1 KB, and the backend ran the full-table query. | Proxy route called the backend without forwarding `request.nextUrl.search`. | Query string now forwarded. |
+| 3 | **Admin student-details page loaded the full 3,000-student list (515.7 KB) to show one student.** | `api/admin/students/[id]/route.ts` ignored the `id` and fetched `/api/admin/students/` (the whole list). | Route now proxies the real single-student endpoint `/api/students/:id` (0.5 KB). |
+| 4 | **Student-details page ran 8 requests strictly sequentially:** 138–196 ms network-complete vs 27–53 ms parallel. | Seven independent try/catch blocks awaited one after another. | Same requests/error handling, now `Promise.allSettled` — measured **98 ms → 27 ms** after both fixes. |
+| 5 | **Student dashboard waterfall:** profile blocked the 4-fetch batch although those endpoints identify the student from the JWT. | Sequential `await` before the batch. | Profile now loads in parallel with the batch (photo still after profile — it genuinely needs it). Dashboard data network-complete **31 ms → 19 ms**; larger absolute win on real network RTTs. |
+| 6 | **Student fees page showed student #1's fees to every student** (`/api/fees/summary/1` hardcoded). Correctness bug found during flow replay. | Hardcoded id. | Switched to existing JWT-based `/api/students/fees/{summary,installments}/me` (same controllers, same response shape). |
+
+## Dashboard load flows — before → after (measured, localhost)
+
+| Flow | Requests | Wire transfer | Network-complete |
+|------|----------|---------------|------------------|
+| Admin: login → dashboard (first) | 7 → 7 | **800.6 → 57.1 KB (−93%)** | 236 → 180 ms |
+| Admin: dashboard (repeat visit) | 6 | 800.6 → 57.1 KB | 71 → 80 ms |
+| Admin: → Students | 2 | 519.3 → 52.1 KB | 59 → 70 ms |
+| Admin: → Teachers | 2 | 13.7 → 4.5 KB | 17 → 15 ms |
+| Admin: → Certificates | 4 | 531.4 → 53.4 KB | 63 → 62 ms |
+| Admin: cert search+filter+details | 3 | 13.2 → 2.4 KB | 29 → 28 ms |
+| Admin: → Student details | 9 → 8 | **527.0 → 3.2 KB** | **196 → 27 ms** |
+| Student: login → dashboard (first) | 8 → 7 | 7.7 → 5.6 KB | 113 → ~90 ms (data phase 31→19 ms) |
+| Student: → Marks / Courses / Fees | 7 | 13.8 → 11.7 KB | 39 → 36 ms |
+| Student: certificate tab re-open | 1 | 0.6 KB | 8 ms |
+| Teacher: login → dashboard (first) | 5 | 10.6 → 4.8 KB | 90 → 83 ms |
+| Teacher: dashboard (repeat) | 4 | 10.6 → 4.8 KB | 23 → 18 ms |
+
+Compression costs ~5–15 ms of CPU per large response on localhost (visible
+in the near-equal times) and removes 90–95% of bytes — on any real network
+link that trade is strongly positive.
+
+## Slowest APIs (after fixes; localhost, includes simulated DB latency)
+
+| Endpoint | Avg | p95 | Wire | Why it is the slowest | Priority |
+|----------|-----|-----|------|----------------------|----------|
+| `/api/admin/students` | 65–75 ms | ~116 ms | 48.6 KB | 3,000-row payload: 35 ms (simulated) query + JSON serialize + gzip + double hop. **Payload size, not the DB.** | HIGH (next optimization) |
+| `POST /api/auth/login` | 59–104 ms | — | 0.3 KB | bcrypt cost 10 ≈ 60–90 ms CPU — intentional security cost, do **not** lower. | none |
+| `/api/fees/pending` | ~73 ms | ~103 ms | 2.7 KB | 25 ms (simulated) aggregation + 400-row payload. Verify real plan on prod. | MED |
+| `/api/enrollments?limit=50` | ~28–62 ms | ~100 ms | 1.1 KB | was full-table (218.8 KB) before the limit-forwarding fix. | fixed |
+| `/api/admin/dashboard/stats` | ~30 ms | ~40 ms | 0.4 KB | 7 aggregate queries batched. | low |
+| `/api/admin/courses` | ~35 ms | ~84 ms | 0.7 KB | `SELECT *` incl. long descriptions; small after gzip. | low |
+| `/api/student/my/marks` | ~22 ms | ~35 ms | 0.3 KB | per-student indexed set. | none |
+| `/api/teacher/mycourse/students` | ~17 ms | ~19 ms | 0.6 KB | 40-row join. | none |
+| `/api/admin/certificate/list` (paged) | ~12 ms | ~14 ms | 1.0 KB | 20-row page, indexed. | none |
+| `/api/student/my/profile` | ~8 ms | ~12 ms | 0.5 KB | single-row lookup. | none |
+
+## Concurrency test (5/10/25/50 users, realistic mixed scenario, 20 s each)
+
+Mix: student dashboards (4×), admin dashboard (2×), teacher dashboard (2×),
+students list (2×), certificate list (2×), fresh logins (1×), with
+200–600 ms think time. Non-destructive (reads + logins only).
+
+| Users | Throughput | Errors | Admin dash avg/p95 | Student dash avg/p95 | Students list p95 | Backend CPU / RSS | Next CPU / RSS |
+|-------|-----------|--------|--------------------|---------------------|-------------------|-------------------|----------------|
+| 5 | 36.6 req/s | **0** | 71 / 126 ms | 23 / 42 ms | 85 ms | 12% / 142 MB | 21% / 225 MB |
+| 10 | 73.1 req/s | **0** | 64 / 90 ms | 25 / 54 ms | 83 ms | 24% / 141 MB | 31% / 236 MB |
+| 25 | 180.9 req/s | **0** | 109 / 286 ms | 40 / 115 ms | 346 ms | 52% / 151 MB | 56% / 301 MB |
+| 50 | 252.3 req/s | **0** | 447 / 719 ms | 134 / 370 ms | 696 ms | 66% / 159 MB | 76% / 332 MB |
+
+* **Zero errors at every level; no crash, no collapse.**
+* **Degradation point: ~25 concurrent active users** for admin-heavy flows —
+  p95 of the 3,000-row students list crosses 300 ms; at 50 users it reaches
+  ~700 ms. Student/teacher flows stay under 400 ms p95 even at 50 users.
+* Cause is **CPU (serializing/compressing the 3,000-row list), not the DB**
+  — simulated DB latency was constant while response times tripled, and
+  backend event-loop lag rose from ≤0.7 ms avg to 3.1 ms avg / 62 ms max.
+* Resource class: CPU-bound (one core per Node process). Memory is not a
+  concern (backend ≤190 MB, Next ≤350 MB RSS). Real school usage (a few
+  staff + a class of students) sits far below the degradation point.
+
+## Frontend rendering (code-level audit; browser TTI not runnable here)
+
+* Students table renders **paginated (pageSize 10)** — no 3,000-row DOM.
+* Admin dashboard slices all lists before rendering (`slice(...)` on
+  enrollments/fees/students); student dashboard renders top 3/2 items.
+* Client-side search filter over 3,000 records: **0.42 ms per keystroke**
+  (measured) — no memoization needed; none added (per the "no blind
+  useMemo" rule).
+* No polling or auto-retry loops anywhere (grep-verified across dashboards).
+* Minor gap: the teacher dashboard has no loading indicator (data pops in).
+
+## Slow-backend resilience (every DB query forced to 2,500 ms)
+
+* Login, all admin/student dashboard APIs: **all returned 200** in 2.5–5.0 s
+  (stats = 5.0 s: two sequential query groups). No 5xx, no proxy timeout, no
+  hang, no duplicate requests (no client retry loops exist).
+* Student dashboard shows an explicit error + "Try Again" button if the
+  profile fails; loading states exist on admin/student/certificate pages.
+
+## Cache behaviour (verified with real HTTP)
+
+* `/_next/static/*`: `Cache-Control: public, max-age=31536000, immutable`
+  + ETag — assets are fully cached on second visit. ✅
+* Backend static: uploads/images 1 d, certificates 7 d immutable (Phase 2). ✅
+* Dynamic data is never stale: generated certificate **CERT-2026-000801
+  appeared as the first row of list page 1 immediately** after `create`
+  (total 800 → 801) — 92 ms end-to-end through the real proxy. ✅
+* Certificate list transfers **metadata only** (1,184 B per 20-row page;
+  fields are names/urls/flags — never file bytes). ✅
+* API responses carry no explicit `Cache-Control`. Browsers do not reuse
+  them in practice (no validators, credentialed fetches), but adding
+  `no-store` in the proxies is a recommended hardening (not shipped —
+  outside "smallest fix" scope).
+
+## What still needs the production PC (cannot be validated in a sandbox)
+
+1. **Real DB timings/plans:** run `docs/sql/perf-validation.sql` in SSMS —
+   it times every hot query, checks the 7 Phase-2 indexes are actually
+   seeked, lists unused indexes to drop, and surfaces missing-index
+   suggestions.
+2. **Real TTI:** run `backend/test/ttiBench.browser.js` (Playwright) against
+   the running app for browser-level FCP/DOM/interactive times per dashboard.
+
+## Remaining issues → exact next optimizations (in order, each justified by a measurement)
+
+1. **Server-side pagination for `/api/admin/students`** — the single
+   remaining heavy endpoint (48.6 KB, p95 696 ms @ 50 users; every admin
+   page that mounts it pays it). The pattern already exists in the
+   certificate list. Do this when student count grows or >10 concurrent
+   admin users become normal.
+2. **Certificates page fetches the full students list on mount** for the
+   generate-dropdown even when the user only views the list tab — defer it
+   to first activation of the Generate tab (saves 48.6 KB + ~60 ms per
+   certificates-page visit).
+3. Add `Cache-Control: no-store` to API proxy responses (hardening).
+4. Teacher dashboard loading indicator (UX polish, not perf).
+5. `src/app/middleware.ts` is inert (Next only honours `src/middleware.ts`)
+   — server-side route protection isn't running. Security fix, not perf.
+6. `/api/student/[...path]` proxy also drops query strings (no current
+   caller passes any — latent copy of bug #2; fix when touched).

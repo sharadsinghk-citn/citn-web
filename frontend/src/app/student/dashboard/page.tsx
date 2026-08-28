@@ -199,32 +199,42 @@ useEffect(() => {
       setLoading(true);
       setError(null);
 
-      // Fetch profile
-      const profileRes = await fetch("/api/student/my/profile", {
-        credentials: "include",
-        headers: { "Cache-Control": "no-cache" },
-      });
+      // Profile and the four data fetches run in parallel: the data
+      // endpoints identify the student from the JWT, not from the
+      // profile response, so nothing needs to wait for the profile.
+      // Only the photo fetch truly depends on profile data.
+      // (Previously the profile blocked the batch — a measured
+      // waterfall; see docs/PERFORMANCE.md Phase 4.)
+      const profilePromise = (async () => {
+        const profileRes = await fetch("/api/student/my/profile", {
+          credentials: "include",
+          headers: { "Cache-Control": "no-cache" },
+        });
 
-      if (!profileRes.ok) {
-        throw new Error("Failed to load profile");
-      }
+        if (!profileRes.ok) {
+          throw new Error("Failed to load profile");
+        }
 
-      const profileData: StudentProfile = await profileRes.json();
-      setProfile(profileData);
+        const profileData: StudentProfile = await profileRes.json();
+        setProfile(profileData);
 
-      // Fetch profile photo
-      fetchProfilePhoto(profileData);
+        // Fetch profile photo (needs the profile's StudentId)
+        fetchProfilePhoto(profileData);
+        return profileData;
+      })();
 
-      // Fetch all data in parallel — each dataset is fetched exactly
-      // once; stats are derived from the same results (previously
-      // courses & marks were fetched twice, plus a dead request to
-      // /api/fees/installments/1).
-      await Promise.allSettled([
-        fetchStudentCourses(profileData.StudentId),
-        fetchFeeHistory(profileData.StudentId),
-        fetchMarkHistory(profileData.StudentId),
+      // Each dataset is fetched exactly once; stats are derived from
+      // the same results (previously courses & marks were fetched
+      // twice, plus a dead request to /api/fees/installments/1).
+      const batchPromise = Promise.allSettled([
+        fetchStudentCourses(),
+        fetchFeeHistory(),
+        fetchMarkHistory(),
         fetchCertificates(),
       ]);
+
+      await batchPromise;
+      await profilePromise; // throws if the profile failed
 
     } catch (err: any) {
       const errorMessage = err.response?.data?.message || err.message || "Failed to load dashboard data";
@@ -326,7 +336,7 @@ useEffect(() => {
 }, [courses, feeHistory]);
 
 
-  const fetchStudentCourses = async (studentId: number) => {
+  const fetchStudentCourses = async () => {
     try {
       const res = await fetch(`/api/student/my/courses`, { credentials: "include" });
       if (res.ok) {
@@ -338,7 +348,7 @@ useEffect(() => {
     }
   };
 
-const fetchFeeHistory = async (studentId: number) => {
+const fetchFeeHistory = async () => {
   try {
     const res = await fetch(`/api/students/fees/installments/me`, {
       credentials: "include",
@@ -366,7 +376,7 @@ const fetchFeeHistory = async (studentId: number) => {
 };
 
 
-  const fetchMarkHistory = async (studentId: number) => {
+  const fetchMarkHistory = async () => {
     try {
       const res = await fetch(`/api/student/my/marks`, { credentials: "include" });
       if (res.ok) {

@@ -1,6 +1,7 @@
 //C:\CITN\CITN WEB APP\frontend\src\app\api\student\[id]\attendance\route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { gzipJson } from "@/lib/gzipJson";
 
 const BACKEND = process.env.BACKEND_URL!;
 
@@ -40,7 +41,7 @@ if (!res.ok) {
 
 
     const data = await res.json();
-    return NextResponse.json(data, { status: res.status });
+    return gzipJson(request, data, res.status);
   } catch (err) {
     console.error("Attendance proxy error:", err);
     return NextResponse.json(

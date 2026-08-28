@@ -167,8 +167,14 @@ const reportRef = useRef<HTMLDivElement | null>(null);
 
     try {
       setErrors({});
-      
-      // 1. Fetch student basic info (main data)
+
+      // The seven data groups below are independent of each other —
+      // they are fetched in parallel (previously sequential, which was
+      // measured at ~2.6x slower network time; see docs/PERFORMANCE.md
+      // Phase 4). Each keeps its own error handling and loading state.
+
+      // 1. Student basic info (main data)
+      const loadStudent = async () => {
       try {
         setLoading(prev => ({ ...prev, student: true }));
         const studentRes = await fetch(`/api/student/${studentId}`);
@@ -193,8 +199,10 @@ const reportRef = useRef<HTMLDivElement | null>(null);
       } finally {
         setLoading(prev => ({ ...prev, student: false }));
       }
+      };
 
-      // 2. Fetch student courses
+      // 2. Student courses
+      const loadCourses = async () => {
       try {
         setLoading(prev => ({ ...prev, courses: true }));
         const coursesRes = await fetch(`/api/student/courses/${studentId}`);
@@ -210,8 +218,10 @@ const reportRef = useRef<HTMLDivElement | null>(null);
       } finally {
         setLoading(prev => ({ ...prev, courses: false }));
       }
+      };
 
-      // 3. Fetch fee data in parallel
+      // 3. Fee data
+      const loadFees = async () => {
       try {
         setLoading(prev => ({ ...prev, fees: true }));
         const [paymentsRes, summaryRes] = await Promise.allSettled([
@@ -251,8 +261,10 @@ const reportRef = useRef<HTMLDivElement | null>(null);
       } finally {
         setLoading(prev => ({ ...prev, fees: false }));
       }
+      };
 
-      // 4. Fetch attendance
+      // 4. Attendance
+      const loadAttendance = async () => {
       try {
         setLoading(prev => ({ ...prev, attendance: true }));
         const attendanceRes = await fetch(`/api/student/${studentId}/attendance`);
@@ -268,8 +280,10 @@ const reportRef = useRef<HTMLDivElement | null>(null);
       } finally {
         setLoading(prev => ({ ...prev, attendance: false }));
       }
+      };
 
-      // 5. Fetch marks
+      // 5. Marks
+      const loadMarks = async () => {
       try {
         setLoading(prev => ({ ...prev, marks: true }));
         const marksRes = await fetch(`/api/student/${studentId}/marks`);
@@ -285,8 +299,10 @@ const reportRef = useRef<HTMLDivElement | null>(null);
       } finally {
         setLoading(prev => ({ ...prev, marks: false }));
       }
+      };
 
-      // 6. Fetch photo
+      // 6. Photo
+      const loadPhoto = async () => {
       try {
         const photoRes = await fetch(`/api/admin/students/${studentId}/photo`);
         if (photoRes.ok) {
@@ -296,8 +312,10 @@ const reportRef = useRef<HTMLDivElement | null>(null);
       } catch (err) {
         console.error("Photo fetch error:", err);
       }
+      };
 
-      // 7. Fetch document
+      // 7. Document
+      const loadDocument = async () => {
       try {
         const docRes = await fetch(`/api/admin/students/${studentId}/document`);
         if (docRes.ok) {
@@ -315,6 +333,17 @@ const reportRef = useRef<HTMLDivElement | null>(null);
         console.error("Document fetch error:", err);
         setDocuments([]);
       }
+      };
+
+      await Promise.allSettled([
+        loadStudent(),
+        loadCourses(),
+        loadFees(),
+        loadAttendance(),
+        loadMarks(),
+        loadPhoto(),
+        loadDocument(),
+      ]);
 
     } catch (err) {
       console.error("Overall fetch error:", err);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { gzipJson } from "@/lib/gzipJson";
 
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
@@ -75,7 +76,7 @@ async function handler(
         ? await response.json()
         : await response.text();
 
-    return NextResponse.json(data, { status: response.status });
+    return gzipJson(request, data, response.status);
   } catch (err) {
     console.error("Teacher proxy error:", err);
     return NextResponse.json(

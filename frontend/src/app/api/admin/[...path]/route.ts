@@ -1,6 +1,7 @@
 // frontend/src/app/api/admin/[...path]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { gzipJson } from "@/lib/gzipJson";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_URL || "http://localhost:5000";
@@ -66,7 +67,7 @@ if (method !== "GET" && method !== "DELETE") {
       ? await response.json()
       : await response.text();
 
-    return NextResponse.json(data, { status: response.status });
+    return gzipJson(request, data, response.status);
   } catch (err) {
     console.error("Admin proxy error:", err);
     return NextResponse.json(

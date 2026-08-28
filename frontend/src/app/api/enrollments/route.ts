@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { gzipJson } from "@/lib/gzipJson";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const token = (await cookies()).get("token")?.value;
 
   if (!token) {
@@ -13,13 +14,19 @@ export async function GET() {
     return NextResponse.json({ message: "Backend URL missing" }, { status: 500 });
   }
 
-  const response = await fetch(`${backendUrl}/api/enrollments`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    cache: "no-store",
-  });
+  // Forward the query string (e.g. ?limit=50) — previously dropped,
+  // which made every dashboard load fetch the full enrollments table.
+  const query = request.nextUrl.searchParams.toString();
+  const response = await fetch(
+    `${backendUrl}/api/enrollments${query ? `?${query}` : ""}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    }
+  );
 
   const data = await response.json();
-  return NextResponse.json(data, { status: response.status });
+  return gzipJson(request, data, response.status);
 }

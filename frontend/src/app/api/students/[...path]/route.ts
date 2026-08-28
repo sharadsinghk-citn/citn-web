@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { gzipJson } from "@/lib/gzipJson";
 
 const BACKEND_URL = process.env.BACKEND_URL!;
 
@@ -61,7 +62,7 @@ async function proxyRequest(
       );
     }
 
-    return NextResponse.json(data, { status: res.status });
+    return gzipJson(req, data, res.status);
   } catch (err) {
     console.error("Student API Proxy Error:", err);
     return NextResponse.json(

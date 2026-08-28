@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { gzipJson } from "@/lib/gzipJson";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL!;
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const token = (await cookies()).get("token")?.value;
   if (!token) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
@@ -13,7 +14,7 @@ export async function GET() {
   );
 
   const data = await res.json();
-  return NextResponse.json(data, { status: res.status });
+  return gzipJson(request, data, res.status);
 }
 
 export async function POST(req: Request) {
