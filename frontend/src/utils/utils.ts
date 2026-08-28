@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { gzipJson } from "@/lib/gzipJson";
 
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL;
 
-async function withAuthFetch(url: string) {
+async function withAuthFetch(url: string, request?: Request) {
   const token = (await cookies()).get("token")?.value;
 
   if (!token) {
@@ -18,6 +19,9 @@ async function withAuthFetch(url: string) {
   });
 
   const data = await res.json();
+  // Compress large JSON payloads when the caller passes the incoming
+  // request (Next.js does not compress route-handler responses).
+  if (request) return gzipJson(request, data, res.status);
   return NextResponse.json(data, { status: res.status });
 }
 

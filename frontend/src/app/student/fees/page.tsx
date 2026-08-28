@@ -10,11 +10,14 @@ export default function FeesPage() {
   const [history, setHistory] = useState<any[]>([]);
 
 useEffect(() => {
-  fetch("/api/fees/summary/1", { credentials: "include" })
+  // JWT-identified "me" endpoints (same controllers as /api/fees/*/:id).
+  // Previously these URLs had a hardcoded student id of 1, so every
+  // student saw student #1's fees.
+  fetch("/api/students/fees/summary/me", { credentials: "include" })
     .then(r => r.json())
     .then(setSummary);
 
-  fetch("/api/fees/installments/1", { credentials: "include" })
+  fetch("/api/students/fees/installments/me", { credentials: "include" })
     .then(r => r.json())
     .then(d => setHistory(d.installments ?? []));
 }, []);

@@ -25,6 +25,7 @@ import {
   XCircle,
   DollarSign,
   RefreshCw,
+  Award,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -73,6 +74,12 @@ interface DashboardStats {
   currentMonthEarnings: number;
   currentYearEarnings: number;
   currentMonthPending: number;
+
+  // Certificates
+  totalCertificates: number;
+  certificatesToday: number;
+  certificatesThisMonth: number;
+  revokedCertificates: number;
 }
 
 interface FilterState {
@@ -110,6 +117,10 @@ export default function AdminDashboard() {
     currentMonthEarnings: 0,
     currentYearEarnings: 0,
     currentMonthPending: 0,
+    totalCertificates: 0,
+    certificatesToday: 0,
+    certificatesThisMonth: 0,
+    revokedCertificates: 0,
   });
 
   const [recentEnrollments, setRecentEnrollments] = useState<any[]>([]);
@@ -130,7 +141,6 @@ export default function AdminDashboard() {
     pageSize: 10,
   });
   const [courses, setCourses] = useState<any[]>([]);
-  const [teachers, setTeachers] = useState<any[]>([]);
 
 
 useEffect(() => {
@@ -146,25 +156,22 @@ useEffect(() => {
     try {
       setLoading(prev => ({ ...prev, stats: true, students: true, enrollments: true, fees: true }));
 
-      // Fetch all data in parallel for better performance
+      // Fetch only what the dashboard actually renders.
+      // Stat counts come from the single /dashboard/stats endpoint —
+      // previously 3 extra full-table requests (employees, students/
+      // no-course, faculty/no-course) were downloaded just for counts.
       const [
         statsRes,
         studentsRes,
         coursesRes,
-        teachersRes,
         enrollmentsRes,
         pendingFeesRes,
-        studentsWithoutCourseRes,
-        facultyWithoutCourseRes,
       ] = await Promise.all([
         fetch("/api/admin/dashboard/stats").then(r => r.json()),
         fetch("/api/admin/students").then(r => r.json()),
         fetch("/api/admin/courses").then(r => r.json()),
-        fetch("/api/admin/employees").then(r => r.json()),
-        fetch("/api/enrollments").then(r => r.json()),
+        fetch("/api/enrollments?limit=50").then(r => r.json()),
         fetch("/api/fees/pending").then(r => r.json()),
-        fetch("/api/admin/students/no-course").then(r => r.json()),
-        fetch("/api/admin/faculty/no-course").then(r => r.json()),
       ]);
 
       // Process students data
@@ -175,12 +182,6 @@ useEffect(() => {
       const coursesData = Array.isArray(coursesRes) ? coursesRes : [];
       setCourses(coursesData);
       
-      // Process teachers data - filter for EmployeeTypeId = 2
-      const teachersData = Array.isArray(teachersRes) 
-        ? teachersRes.filter((emp: any) => emp.EmployeeTypeId === 2)
-        : [];
-      setTeachers(teachersData);
-      
       // Process enrollments
       const enrollmentsData = Array.isArray(enrollmentsRes) ? enrollmentsRes : [];
       setRecentEnrollments(enrollmentsData);
@@ -189,28 +190,15 @@ useEffect(() => {
       const pendingFeesData = Array.isArray(pendingFeesRes) ? pendingFeesRes : [];
       setPendingFees(pendingFeesData);
 
-      // Calculate derived statistics
+      // Calculate derived statistics (fallbacks for fields the stats
+      // endpoint doesn't cover)
       const activeStudents = studentsData.filter(s => s.Active === 1).length;
       const inactiveStudents = studentsData.filter(s => s.Active === 0).length;
-      
+
       const activeCourses = coursesData.filter(c => c.Active === 1).length;
       const inactiveCourses = coursesData.filter(c => c.Active === 0).length;
       const webCourses = coursesData.filter(c => c.OnWeb === 1).length;
-      
-      const activeTeachers = teachersData.filter(t => t.Active === 1).length;
-      
-      const pendingEnrollments = enrollmentsData.filter(
-        e => (e.Status ?? "pending") === "pending"
-      ).length;
-      const approvedEnrollments = enrollmentsData.filter(e => e.Status === 'approved').length;
-      const rejectedEnrollments = enrollmentsData.filter(e => e.Status === 'rejected').length;
-      
-      // Get students without course from API response
-      const studentsWithoutCourse = studentsWithoutCourseRes?.count || 0;
-      
-      // Get teachers without course from API response
-      const teachersWithoutCourse = facultyWithoutCourseRes?.count || 0;
-      
+
       // Calculate pending fees students
       const studentsWithPendingFees = pendingFeesData.length;
 
@@ -231,7 +219,7 @@ const currentMonthPending = pendingFeesData.reduce(
         activeStudents: statsRes.students?.active || activeStudents,
         inactiveStudents: statsRes.students?.inactive || inactiveStudents,
 
-        studentsWithoutCourse: studentsWithoutCourse,
+        studentsWithoutCourse: statsRes?.studentsWithoutCourse || 0,
         studentsWithPendingFees: studentsWithPendingFees,
 
         totalCourses: statsRes.courses?.total || coursesData.length,
@@ -239,19 +227,24 @@ const currentMonthPending = pendingFeesData.reduce(
         inactiveCourses: inactiveCourses,
         webCourses: statsRes.courses?.onWeb || webCourses,
 
-        totalTeachers: statsRes.teachers || teachersData.length,
-        activeTeachers: activeTeachers,
-        teachersWithoutCourse: teachersWithoutCourse,
+        totalTeachers: statsRes.teachers || 0,
+        activeTeachers: statsRes.teachers || 0,
+        teachersWithoutCourse: statsRes?.teachersWithoutCourse || 0,
 
         totalEnrollments: statsRes.enrollments?.total || enrollmentsData.length,
-        pendingEnrollments: statsRes.enrollments?.pending || pendingEnrollments,
-        approvedEnrollments: statsRes.enrollments?.approved || approvedEnrollments,
-        rejectedEnrollments: rejectedEnrollments,
+        pendingEnrollments: statsRes.enrollments?.pending || 0,
+        approvedEnrollments: statsRes.enrollments?.approved || 0,
+        rejectedEnrollments: statsRes.enrollments?.rejected || 0,
 
         lifetimeEarnings: lifetimeEarnings,
         currentMonthEarnings: currentMonthEarnings,
         currentYearEarnings: currentYearEarnings,
         currentMonthPending: currentMonthPending,
+
+        totalCertificates: statsRes?.certificates?.total || 0,
+        certificatesToday: statsRes?.certificates?.today || 0,
+        certificatesThisMonth: statsRes?.certificates?.thisMonth || 0,
+        revokedCertificates: statsRes?.certificates?.revoked || 0,
       });
   
     } catch (error) {
@@ -674,6 +667,19 @@ const currentMonthPending = pendingFeesData.reduce(
           }}
           subtitle={`${stats.totalTeachers > 0 ? Math.round((stats.teachersWithoutCourse / stats.totalTeachers) * 100) : 0}% of faculty`}
           color="orange"
+          loading={loading.stats}
+          small={true}
+        />
+        <StatsCard
+          title="Certificates Issued"
+          value={stats.totalCertificates}
+          icon={Award}
+          trend={{
+            value: stats.totalCertificates > 0 ? Math.round((stats.certificatesThisMonth / stats.totalCertificates) * 100) : 0,
+            isPositive: stats.certificatesThisMonth > 0
+          }}
+          subtitle={`${stats.certificatesToday} today, ${stats.certificatesThisMonth} this month${stats.revokedCertificates ? `, ${stats.revokedCertificates} revoked` : ""}`}
+          color="green"
           loading={loading.stats}
           small={true}
         />

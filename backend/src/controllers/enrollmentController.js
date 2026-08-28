@@ -46,8 +46,13 @@ exports.getAllEnrollments = async (req, res) => {
   try {
     const pool = await connectDB();
 
+    // Optional ?limit=N — the admin dashboard only shows recent
+    // enrollments, so it doesn't need the entire table.
+    const limit = Math.min(parseInt(req.query.limit, 10) || 0, 500);
+    const top = limit > 0 ? `TOP ${limit}` : "";
+
     const result = await pool.request().query(`
-      SELECT 
+      SELECT ${top}
         EnrollmentId,
         CourseId,
         StudentName,

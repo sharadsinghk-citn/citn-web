@@ -60,7 +60,9 @@ exports.getEnhancedDashboardStats = async (req, res) => {
       coursesResult,
       teachersResult,
       enrollmentsResult,
-      earningsResult
+      earningsResult,
+      studentsWithoutCourseResult,
+      teachersWithoutCourseResult
     ] = await Promise.all([
       pool.request().query(`
         SELECT 
@@ -85,7 +87,8 @@ exports.getEnhancedDashboardStats = async (req, res) => {
         SELECT 
           COUNT(*) as total,
           SUM(CASE WHEN Status='pending' THEN 1 ELSE 0 END) as pending,
-          SUM(CASE WHEN Status='approved' THEN 1 ELSE 0 END) as approved
+          SUM(CASE WHEN Status='approved' THEN 1 ELSE 0 END) as approved,
+          SUM(CASE WHEN Status='rejected' THEN 1 ELSE 0 END) as rejected
         FROM CourseEnrollments
       `),
       pool.request().query(`
@@ -103,15 +106,54 @@ SELECT
 FROM StudentCourseFees
 WHERE Active = 1;
 
+      `),
+      // COUNT-only queries — dashboard previously downloaded full row
+      // lists from separate endpoints just to display these two numbers
+      pool.request().query(`
+        SELECT COUNT(*) as count
+        FROM dbo.StudentRegistration
+        WHERE StudentId NOT IN (SELECT StudentId FROM dbo.StudentCourseMap WHERE Active = 1)
+      `),
+      pool.request().query(`
+        SELECT COUNT(*) as count
+        FROM dbo.EmployeeRegistration
+        WHERE EmployeeTypeId = 2
+          AND EmployeeId NOT IN (SELECT EmployeeId FROM dbo.FacultyCourseMap WHERE Active = 1)
       `)
     ]);
+
+    // 🎓 Certificate stats (from persistent StudentCertificate table)
+    let certificates = { total: 0, today: 0, thisMonth: 0, revoked: 0 };
+    try {
+      const certResult = await pool.request().query(`
+        SELECT
+          COUNT(*) AS total,
+          SUM(CASE WHEN CAST(CreatedOn AS DATE) = CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today,
+          SUM(CASE WHEN MONTH(CreatedOn) = MONTH(GETDATE()) AND YEAR(CreatedOn) = YEAR(GETDATE()) THEN 1 ELSE 0 END) AS thisMonth,
+          SUM(CASE WHEN Status = 'Revoked' THEN 1 ELSE 0 END) AS revoked
+        FROM dbo.StudentCertificate
+        WHERE Active = 1
+      `);
+      const c = certResult.recordset[0] || {};
+      certificates = {
+        total: c.total || 0,
+        today: c.today || 0,
+        thisMonth: c.thisMonth || 0,
+        revoked: c.revoked || 0
+      };
+    } catch (certErr) {
+      console.error("Certificate stats unavailable:", certErr.message);
+    }
 
     res.json({
       students: studentsResult.recordset[0],
       courses: coursesResult.recordset[0],
       teachers: teachersResult.recordset[0].total || 0,
       enrollments: enrollmentsResult.recordset[0],
-      earnings: earningsResult.recordset[0]
+      earnings: earningsResult.recordset[0],
+      certificates,
+      studentsWithoutCourse: studentsWithoutCourseResult.recordset[0]?.count || 0,
+      teachersWithoutCourse: teachersWithoutCourseResult.recordset[0]?.count || 0
     });
 
   } catch (err) {

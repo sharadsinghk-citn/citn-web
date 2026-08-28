@@ -47,6 +47,25 @@ router.get(
   student.getStudentMarks
 );
 
+/* ======================================================
+   STUDENT CERTIFICATES (SELF — persistent records)
+====================================================== */
+const certificate = require("../controllers/certificateController");
+
+// 🎓 My generated certificates (retrieved from DB, never regenerated)
+router.get(
+  "/certificates/my",
+  roleCheck("student"),
+  certificate.getMyCertificates
+);
+
+// 📥 Download / view my own certificate file (ownership checked server-side)
+router.get(
+  "/certificates/my/:id/download",
+  roleCheck("student"),
+  certificate.downloadMyCertificate
+);
+
 
 /* ======================================================
    STUDENT COURSE PREVIEW ROUTES (SELF)
