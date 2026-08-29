@@ -15,6 +15,7 @@ router.get(
 
 router.get("/social", cms.publicSocial);
 router.get("/homepage", cms.publicHomepage);
+router.get("/page-sections", require("../controllers/pageSectionController").publicPageSections);
 router.get("/course-filters", cms.publicCourseFilters);
 router.get("/courses/filter", cms.publicFilteredCourses);
 router.get("/courses", async (req, res) => {
