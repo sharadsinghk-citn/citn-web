@@ -51,6 +51,17 @@ router.post("/course-tags", cms.createCourseTag);
 router.put("/course-tags/:id", cms.updateCourseTag);
 router.delete("/course-tags/:id", cms.deleteCourseTag);
 
+const pageSections = require("../controllers/pageSectionController");
+
+router.get("/page-sections/meta", pageSections.sectionMeta);
+router.get("/page-sections", pageSections.listSections);
+router.post("/page-sections", upload.single("file"), pageSections.createSection);
+router.get("/page-sections/:id", pageSections.getSection);
+router.put("/page-sections/:id", upload.single("file"), pageSections.updateSection);
+router.delete("/page-sections/:id", pageSections.deleteSection);
+router.post("/page-sections/:id/duplicate", pageSections.duplicateSection);
+router.post("/page-sections/reorder", pageSections.reorderSections);
+
 router.get("/courses/:id/meta", cms.getCourseMeta);
 router.put("/courses/:id/tags", cms.setCourseTags);
 

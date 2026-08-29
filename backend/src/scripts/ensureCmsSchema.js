@@ -197,6 +197,56 @@ async function ensureCmsSchema() {
     console.log("✅ Created table dbo.CmsCourseTagMap");
   }
 
+  if (!(await tableExists(pool, "CmsPageSection"))) {
+    await pool.request().query(`
+      CREATE TABLE dbo.CmsPageSection (
+        SectionId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        Name NVARCHAR(200) NOT NULL,
+        PageKey NVARCHAR(40) NOT NULL,
+        SectionType NVARCHAR(40) NOT NULL,
+        AnchorKey NVARCHAR(40) NOT NULL,
+        Placement NVARCHAR(10) NOT NULL CONSTRAINT DF_CmsPageSection_Placement DEFAULT ('before'),
+        SortOrder INT NOT NULL CONSTRAINT DF_CmsPageSection_Order DEFAULT (0),
+        Title NVARCHAR(200) NULL,
+        Subtitle NVARCHAR(300) NULL,
+        Description NVARCHAR(MAX) NULL,
+        ContentJson NVARCHAR(MAX) NULL,
+        ImageUrl NVARCHAR(500) NULL,
+        MediaId INT NULL,
+        AltText NVARCHAR(300) NULL,
+        CtaLabel NVARCHAR(80) NULL,
+        CtaUrl NVARCHAR(500) NULL,
+        SecondaryCtaLabel NVARCHAR(80) NULL,
+        SecondaryCtaUrl NVARCHAR(500) NULL,
+        Status NVARCHAR(20) NOT NULL CONSTRAINT DF_CmsPageSection_Status DEFAULT ('draft'),
+        PublishFrom DATETIME NULL,
+        PublishUntil DATETIME NULL,
+        CreatedBy NVARCHAR(120) NULL,
+        UpdatedBy NVARCHAR(120) NULL,
+        CreatedOn DATETIME NOT NULL CONSTRAINT DF_CmsPageSection_CreatedOn DEFAULT (GETDATE()),
+        UpdatedOn DATETIME NULL,
+        Active BIT NOT NULL CONSTRAINT DF_CmsPageSection_Active DEFAULT (1)
+      )
+    `);
+    console.log("✅ Created table dbo.CmsPageSection");
+  }
+
+  // One targeted index for the single public query pattern
+  // (page + published + schedule window + anchor ordering).
+  const sectionIndex = await pool.request().input("table", "CmsPageSection").query(`
+    SELECT 1 AS ok
+    FROM sys.indexes
+    WHERE name = 'IX_CmsPageSection_Page' AND object_id = OBJECT_ID('dbo.CmsPageSection')
+  `);
+  if (!sectionIndex.recordset.length) {
+    await pool.request().query(`
+      CREATE NONCLUSTERED INDEX IX_CmsPageSection_Page
+      ON dbo.CmsPageSection (PageKey, Status, Active)
+      INCLUDE (AnchorKey, Placement, SortOrder)
+    `);
+    console.log("✅ Created index IX_CmsPageSection_Page");
+  }
+
   await addColumnIfMissing(pool, "MasterCourse", "CategoryId", "INT NULL");
   await addColumnIfMissing(pool, "MasterCourse", "SubcategoryId", "INT NULL");
   await addColumnIfMissing(pool, "MasterCourse", "CourseLevel", "NVARCHAR(40) NULL");

@@ -12,6 +12,8 @@ import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
 import BoxFrame from "@/components/motion/BoxFrame";
 import { ClipboardList, MessagesSquare, FileCheck2, CalendarCheck } from "lucide-react";
+import DynamicSectionsProvider from "@/components/sections/DynamicSectionsProvider";
+import SectionSlot from "@/components/sections/SectionSlot";
 
 const steps = [
   {
@@ -42,6 +44,7 @@ const steps = [
 
 export default function Home() {
   return (
+    <DynamicSectionsProvider page="home">
     <main className="bg-[#fafafa]">
       <section className="sr-only">
         <h1>
@@ -55,8 +58,11 @@ export default function Home() {
         </p>
       </section>
 
+      <SectionSlot anchor="hero" placement="before" />
       <HomeBannerSlider />
+      <SectionSlot anchor="hero" placement="after" />
 
+      <SectionSlot anchor="intro" placement="before" />
       <section className="mesh-grid">
         <div className="page-wrap py-16 md:py-20">
           <div className="grid items-center gap-12 lg:grid-cols-2">
@@ -96,7 +102,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+      <SectionSlot anchor="intro" placement="after" />
 
+      <SectionSlot anchor="stats" placement="before" />
       <section className="page-wrap pb-6">
         <Stagger className="grid grid-cols-2 divide-x divide-y divide-neutral-200 border border-neutral-200 bg-white md:grid-cols-4 md:divide-y-0">
           <div className="px-6 py-10 md:px-8">
@@ -113,11 +121,17 @@ export default function Home() {
           </div>
         </Stagger>
       </section>
+      <SectionSlot anchor="stats" placement="after" />
 
+      <SectionSlot anchor="promotions" placement="before" />
       <PromoBanner />
+      <SectionSlot anchor="promotions" placement="after" />
 
+      <SectionSlot anchor="courses" placement="before" />
       <CourseShowcase />
+      <SectionSlot anchor="courses" placement="after" />
 
+      <SectionSlot anchor="howItWorks" placement="before" />
       <section className="section-pad bg-[#fafafa]">
         <div className="page-wrap">
           <Reveal className="mx-auto mb-12 max-w-2xl text-center">
@@ -146,14 +160,26 @@ export default function Home() {
           </Stagger>
         </div>
       </section>
+      <SectionSlot anchor="howItWorks" placement="after" />
 
+      <SectionSlot anchor="gallery" placement="before" />
       <GalleryCollage />
+      <SectionSlot anchor="gallery" placement="after" />
 
+      <SectionSlot anchor="youtube" placement="before" />
       <VideoFeed placement="homepage" title="From our YouTube channel" />
+      <SectionSlot anchor="youtube" placement="after" />
 
+      <SectionSlot anchor="instagram" placement="before" />
       <SocialFeed placement="homepage" title="From CITN" />
+      <SectionSlot anchor="instagram" placement="after" />
 
+      <SectionSlot anchor="cta" placement="before" />
       <DarkCTA />
+      <SectionSlot anchor="cta" placement="after" />
+
+      <SectionSlot anchor="footer" placement="before" />
     </main>
+    </DynamicSectionsProvider>
   );
 }

@@ -101,10 +101,11 @@ async function mediaInUse(pool, mediaId, url) {
         (SELECT COUNT(*) FROM dbo.CmsGalleryItem WHERE Active=1 AND (MediaId=@id OR ImageUrl=@url)) AS gallery,
         (SELECT COUNT(*) FROM dbo.CmsSocialPost WHERE Active=1 AND (MediaId=@id OR ThumbnailUrl=@url)) AS social,
         (SELECT COUNT(*) FROM dbo.CmsHomepageSlide WHERE Active=1 AND (MediaId=@id OR ImageUrl=@url)) AS slides,
-        (SELECT COUNT(*) FROM dbo.CmsPromotion WHERE Active=1 AND (MediaId=@id OR ImageUrl=@url)) AS promos
+        (SELECT COUNT(*) FROM dbo.CmsPromotion WHERE Active=1 AND (MediaId=@id OR ImageUrl=@url)) AS promos,
+        (SELECT COUNT(*) FROM dbo.CmsPageSection WHERE Active=1 AND (MediaId=@id OR ImageUrl=@url OR (@url <> '' AND CHARINDEX(@url, ISNULL(ContentJson,'')) > 0)) AND (MediaId IS NOT NULL OR ImageUrl IS NOT NULL OR ContentJson IS NOT NULL)) AS sections
     `);
   const row = result.recordset[0];
-  return row.gallery + row.social + row.slides + row.promos;
+  return row.gallery + row.social + row.slides + row.promos + row.sections;
 }
 
 /* ================= MEDIA ================= */

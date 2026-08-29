@@ -4,10 +4,14 @@ import ContactForm from "@/components/ContactForm";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import DynamicSectionsProvider from "@/components/sections/DynamicSectionsProvider";
+import SectionSlot from "@/components/sections/SectionSlot";
 
 export default function ContactPage() {
   return (
+    <DynamicSectionsProvider page="contact">
     <main className="bg-[#fafafa]">
+      <SectionSlot anchor="hero" placement="before" />
       <section className="mesh-grid">
         <div className="page-wrap pt-28 pb-12 md:pt-32">
           <Reveal clip>
@@ -20,7 +24,9 @@ export default function ContactPage() {
           </Reveal>
         </div>
       </section>
+      <SectionSlot anchor="hero" placement="after" />
 
+      <SectionSlot anchor="contactForm" placement="before" />
       <section className="page-wrap pb-16">
         <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
           <Stagger className="space-y-4">
@@ -84,7 +90,9 @@ export default function ContactPage() {
           </Reveal>
         </div>
       </section>
+      <SectionSlot anchor="contactForm" placement="after" />
 
+      <SectionSlot anchor="map" placement="before" />
       <section className="page-wrap pb-20">
         <Reveal>
           <div className="overflow-hidden border border-neutral-200 bg-white">
@@ -104,6 +112,10 @@ export default function ContactPage() {
           </div>
         </Reveal>
       </section>
+      <SectionSlot anchor="map" placement="after" />
+
+      <SectionSlot anchor="footer" placement="before" />
     </main>
+    </DynamicSectionsProvider>
   );
 }

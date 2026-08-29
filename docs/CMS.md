@@ -88,3 +88,92 @@ No new env vars. Uses existing:
 ## Migration
 
 Restart the backend. `ensureCmsSchema()` creates missing tables/columns and seeds default categories/tags if those tables are empty. It does not drop or overwrite existing course data.
+
+## Dynamic page sections (2026-08-29)
+
+Admin-created sections (banners, promos, events, cards, CTAs, video) that
+render inside the existing public pages at admin-chosen positions — no code
+changes or deployments needed. This is a structured CMS, not a page builder.
+
+### New table
+
+`CmsPageSection` (created automatically by `ensureCmsSchema()` on backend
+start) + index `IX_CmsPageSection_Page (PageKey, Status, Active)`:
+
+```
+SectionId, Name, PageKey, SectionType, AnchorKey, Placement, SortOrder,
+Title, Subtitle, Description, ContentJson, ImageUrl, MediaId, AltText,
+CtaLabel, CtaUrl, SecondaryCtaLabel, SecondaryCtaUrl,
+Status (draft|published|archived), PublishFrom, PublishUntil,
+CreatedBy, UpdatedBy, CreatedOn, UpdatedOn, Active
+```
+
+### Pages + anchors
+
+Anchors are stable keys mirroring the real sections on each page (kept in
+`backend/src/config/pageSectionsRegistry.js` and
+`frontend/src/lib/pageSections.ts`):
+
+| Page | Anchors (in order) |
+|---|---|
+| home | hero, intro, stats, promotions, courses, howItWorks, gallery, youtube, instagram, cta, footer |
+| about | hero, stats, coreConcepts, missionVision, foundersMessage, faculty, achievements, gallery, youtube, instagram, cta, footer |
+| contact | hero, contactForm, map, footer |
+| courses | hero, catalog, footer |
+
+A section stores `pageKey + anchorKey + placement(before/after)` and renders
+in the matching `<SectionSlot />` marker on that page. Multiple sections
+around the same anchor are ordered by `SortOrder` (up/down arrows in the
+admin list; `POST /page-sections/reorder` persists the new order).
+
+### Section types
+
+`banner` (announcement strip) · `promo` (image + heading + CTA, optional
+background) · `imageText` (image side + text) · `cta` (centered dark band) ·
+`event` (date/time/venue + register CTA) · `cards` (2–4 column card grid,
+max 12 cards) · `video` (YouTube-only, click-to-load embed). Flexible fields
+(badge, theme, bgImage, imageSide, event fields, cards) live in
+`ContentJson` — validated and key-filtered by
+`backend/src/utils/sectionContent.js`, never stored or rendered as raw HTML.
+
+### APIs
+
+Admin (JWT + admin role, under `/api/admin/cms`):
+
+- `GET /page-sections?page=&status=&type=&q=` — list with computed `LiveStatus`
+- `POST /page-sections` (multipart optional `file`) · `GET/PUT/DELETE /page-sections/:id`
+- `POST /page-sections/:id/duplicate` — copies as draft
+- `POST /page-sections/reorder` — `{ ids: [...] }` for one placement group
+- `GET /page-sections/meta` — pages/anchors/types for the admin UI
+
+Public:
+
+- `GET /api/public/page-sections?page=home` — **one request per page**;
+  returns only published + in-schedule sections (checked in SQL with
+  `GETDATE()`), ordered for placement, projection limited to rendering
+  fields. Served from a 30 s in-memory cache invalidated on every admin
+  mutation (`PAGE_SECTIONS_CACHE_TTL_MS` overrides). Errors return `[]` —
+  the public page never breaks because of this feature.
+
+### Frontend
+
+- `frontend/src/components/sections/` — `DynamicSectionsProvider` (single
+  fetch per page) + `SectionSlot` (stable anchor markers) +
+  `DynamicSectionRenderer` (type map + error boundary; one broken section
+  renders nothing, the rest of the page is untouched).
+- Admin UI: **Content → Page sections** (`/admin/content/sections`) with
+  list + filters (page/status/type/search), create/edit (`/new`, `/[id]`)
+  and a device-width preview (`/preview/[id]`) available for drafts — no
+  publishing needed to preview.
+- Media reuses the existing CmsMedia library and upload endpoint
+  (images are client-compressed to ≤0.6 MB / 1920 px before upload).
+- CTA destinations accept internal paths, http(s), WhatsApp/Instagram/
+  YouTube presets (the site's existing links), `mailto:` and `tel:` —
+  `javascript:` / `data:` / protocol-relative URLs are stripped server-side.
+
+Dev/testing helper: `node backend/test/mockCmsServer.js` runs the real
+routers against an in-memory database (no SQL Server) and seeds sample
+sections; `node backend/test/pageSections.smoke.js` runs the 61-check
+API test suite.
+
+### With zero sections created, existing pages render exactly as before.

@@ -9,10 +9,14 @@ import VideoFeed from "@/components/VideoFeed";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
 import BoxFrame from "@/components/motion/BoxFrame";
+import DynamicSectionsProvider from "@/components/sections/DynamicSectionsProvider";
+import SectionSlot from "@/components/sections/SectionSlot";
 
 export default function AboutPage() {
   return (
+    <DynamicSectionsProvider page="about">
     <main className="bg-[#fafafa]">
+      <SectionSlot anchor="hero" placement="before" />
       <section id="about" className="mesh-grid scroll-mt-28">
         <div className="page-wrap pt-28 pb-16 md:pt-32">
           <div className="grid items-center gap-12 lg:grid-cols-2">
@@ -52,7 +56,9 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+      <SectionSlot anchor="hero" placement="after" />
 
+      <SectionSlot anchor="stats" placement="before" />
       <section className="page-wrap pb-16">
         <Stagger className="grid grid-cols-2 divide-x divide-y divide-neutral-200 border border-neutral-200 bg-white md:grid-cols-4 md:divide-y-0">
           {[
@@ -68,7 +74,9 @@ export default function AboutPage() {
           ))}
         </Stagger>
       </section>
+      <SectionSlot anchor="stats" placement="after" />
 
+      <SectionSlot anchor="coreConcepts" placement="before" />
       <section id="core-concepts" className="page-wrap scroll-mt-28 pb-16">
         <Reveal>
           <h2 className="display-title">Our core concepts</h2>
@@ -88,7 +96,9 @@ export default function AboutPage() {
           ))}
         </Stagger>
       </section>
+      <SectionSlot anchor="coreConcepts" placement="after" />
 
+      <SectionSlot anchor="missionVision" placement="before" />
       <section id="mission-vision" className="page-wrap scroll-mt-28 pb-16">
         <Stagger className="grid gap-5 md:grid-cols-2">
           <div className="surface-card p-8">
@@ -109,7 +119,9 @@ export default function AboutPage() {
           </div>
         </Stagger>
       </section>
+      <SectionSlot anchor="missionVision" placement="after" />
 
+      <SectionSlot anchor="foundersMessage" placement="before" />
       <section id="founders-message" className="page-wrap scroll-mt-28 pb-16">
         <Reveal clip>
           <div className="grid overflow-hidden border border-neutral-200 bg-white md:grid-cols-[1.2fr_0.8fr]">
@@ -137,7 +149,9 @@ export default function AboutPage() {
           </div>
         </Reveal>
       </section>
+      <SectionSlot anchor="foundersMessage" placement="after" />
 
+      <SectionSlot anchor="faculty" placement="before" />
       <section id="faculty" className="page-wrap scroll-mt-28 pb-16">
         <Reveal>
           <h2 className="display-title">Our faculty</h2>
@@ -155,7 +169,9 @@ export default function AboutPage() {
           ))}
         </Stagger>
       </section>
+      <SectionSlot anchor="faculty" placement="after" />
 
+      <SectionSlot anchor="achievements" placement="before" />
       <section id="achievements" className="page-wrap scroll-mt-28 pb-16">
         <Reveal>
           <h2 className="display-title">Achievements</h2>
@@ -178,14 +194,26 @@ export default function AboutPage() {
           ))}
         </Stagger>
       </section>
+      <SectionSlot anchor="achievements" placement="after" />
 
+      <SectionSlot anchor="gallery" placement="before" />
       <AboutGallery />
+      <SectionSlot anchor="gallery" placement="after" />
 
+      <SectionSlot anchor="youtube" placement="before" />
       <VideoFeed placement="about" title="From our YouTube channel" />
+      <SectionSlot anchor="youtube" placement="after" />
 
+      <SectionSlot anchor="instagram" placement="before" />
       <SocialFeed placement="about" title="From CITN" />
+      <SectionSlot anchor="instagram" placement="after" />
 
+      <SectionSlot anchor="cta" placement="before" />
       <DarkCTA />
+      <SectionSlot anchor="cta" placement="after" />
+
+      <SectionSlot anchor="footer" placement="before" />
     </main>
+    </DynamicSectionsProvider>
   );
 }

@@ -334,3 +334,40 @@ students list (2×), certificate list (2×), fresh logins (1×), with
    — server-side route protection isn't running. Security fix, not perf.
 6. `/api/student/[...path]` proxy also drops query strings (no current
    caller passes any — latent copy of bug #2; fix when touched).
+
+---
+
+# Dynamic Page Sections — overhead assessment (2026-08-29)
+
+The dynamic-sections CMS was built under one hard rule: it must not slow the
+public pages down.
+
+## Design-level guarantees
+
+- **One request per page.** `GET /api/public/page-sections?page=<key>` is
+  fetched once per page load by `DynamicSectionsProvider` and shared with
+  every `<SectionSlot />` on that page. No per-section requests, no polling,
+  no refetch during the session (fetch happens on mount only).
+- **Backend answers from memory.** The public endpoint is served from a
+  30-second in-process cache (invalidated on every admin mutation), so the
+  SQL query runs at most once per 30 s per page regardless of traffic.
+- **Index-backed query.** `IX_CmsPageSection_Page (PageKey, Status, Active)`
+  covers the public query pattern; schedule/status filtering happens in SQL.
+- **No layout cost when unused.** With zero (or non-matching) sections the
+  `SectionSlot` markers render `null` — same DOM as before the feature.
+- **Payload projection.** The endpoint returns only rendering fields
+  (no audit/schedule columns).
+
+## Measured (mock backend, real HTTP, seeded sample sections)
+
+| Case | Payload | Gzip on wire | Latency |
+|---|---|---|---|
+| home, 2 sections (promo + event) | 1,049 B | ~574 B | ~1–8 ms |
+| contact, 1 section (video) | 421 B | ~322 B | <2 ms |
+| empty result (`[]`) | 2 B | ~22 B | <1 ms |
+| warm cache, 30 requests avg | — | — | 0.72 ms |
+
+Net effect on the homepage: **+1 request, <1 KB gzipped** — comparable to
+the existing `/api/public/homepage` call that already happens on mount.
+The single extra index adds negligible write overhead to the admin-only
+CRUD path.

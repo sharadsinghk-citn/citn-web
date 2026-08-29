@@ -48,6 +48,7 @@ const menuItems = [
       { title: "Social media (Instagram)", href: "/admin/content/social" },
       { title: "YouTube videos", href: "/admin/content/videos" },
       { title: "Homepage", href: "/admin/content/homepage" },
+      { title: "Page sections", href: "/admin/content/sections" },
       { title: "Media library", href: "/admin/content/media" },
     ],
   },
