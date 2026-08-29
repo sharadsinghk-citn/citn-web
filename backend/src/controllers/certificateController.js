@@ -7,16 +7,28 @@
 // certificates survive logout / checkout / new sessions. The table is
 // the single source of truth for the admin certificate list, student
 // "My Certificates" view and the public verification endpoint.
+//
+// Lifecycle invariants enforced here:
+//
+//   1 certificate record + 1 certificate number + exactly 1 persistent PDF
+//
+// - Generation NEVER creates a DOCX in storage (DOCX is a temporary
+//   conversion artifact and is deleted immediately).
+// - Regeneration / recovery always pulls student + course data from
+//   the canonical tables (StudentRegistration + MasterCourse), never
+//   from a previous certificate record or file.
+// - Deletion permanently removes the DB record AND the stored PDF.
+//   A missing PDF on disk does not block deletion.
 
-const path = require("path");
 const fs = require("fs");
 const { connectDB } = require("../config/db");
 const {
   CERTIFICATE_TYPES,
   ALLOWED_GRADES,
-  renderCertificateDocuments,
+  renderCertificatePdf,
   generatedFilePath,
   generatedFileExists,
+  removeGeneratedCertificate,
 } = require("../utils/certificateFiles");
 
 /* ======================================================
@@ -28,10 +40,13 @@ function mapCertificate(row, req, options = {}) {
 
   const host = req ? `${req.protocol}://${req.get("host")}` : "";
 
-  // Disk checks cost 2 fs syscalls per row — only do them for single
+  // Disk checks cost an fs syscall per row — only do them for single
   // record views (details/download). For lists, presence of the stored
   // file name is authoritative enough.
   const checkDisk = options.checkDisk === true;
+  const hasPdf = checkDisk
+    ? generatedFileExists(row.PdfFileName)
+    : Boolean(row.PdfFileName);
 
   return {
     CertificateId: row.CertificateId,
@@ -39,6 +54,8 @@ function mapCertificate(row, req, options = {}) {
     StudentId: row.StudentId,
     CourseId: row.CourseId,
     StudentName: row.StudentName,
+    FathersName: row.FathersName || null,
+    CourseDuration: row.CourseDuration || null,
     RegistrationNumber: row.RegistrationNumber,
     EmailId: row.EmailId,
     CourseName: row.CourseName,
@@ -51,15 +68,10 @@ function mapCertificate(row, req, options = {}) {
     GeneratedByName: row.GeneratedByName,
     CreatedOn: row.CreatedOn,
     UpdatedOn: row.UpdatedOn,
-    HasPdf: checkDisk ? generatedFileExists(row.PdfFileName) : Boolean(row.PdfFileName),
-    HasDocx: checkDisk ? generatedFileExists(row.DocxFileName) : Boolean(row.DocxFileName),
+    HasPdf: hasPdf,
     PdfUrl:
-      row.PdfFileName && host
+      row.PdfFileName && host && hasPdf
         ? `${host}/certificates/${row.PdfFileName}`
-        : null,
-    DocxUrl:
-      row.DocxFileName && host
-        ? `${host}/certificates/${row.DocxFileName}`
         : null,
   };
 }
@@ -94,6 +106,60 @@ async function fetchCertificateRow(pool, certificateId) {
       WHERE CertificateId = @id AND Active = 1
     `);
   return result.recordset[0] || null;
+}
+
+/**
+ * THE canonical certificate-data pipeline.
+ *
+ * Always fetches fresh data from the source-of-truth tables — never
+ * from a previous certificate record or PDF. Used for first-time
+ * generation, regeneration after deletion and recovery of a lost file,
+ * so all three paths produce identical data.
+ *
+ * Returns { data, error }. When `error` is set, callers MUST NOT
+ * generate a certificate — the message lists exactly what is missing.
+ */
+async function getCanonicalCertificateData(pool, studentId, courseId) {
+  const result = await pool
+    .request()
+    .input("studentId", studentId)
+    .input("courseId", courseId)
+    .query(`
+      SELECT TOP 1
+        s.StudentFirstName + ' ' + ISNULL(s.StudentLastName,'') AS name,
+        s.FathersName,
+        s.RegistrationNumber,
+        s.EmailId,
+        mc.CourseName,
+        mc.CourseDuration
+      FROM StudentRegistration s
+      JOIN StudentCourseMap scm ON scm.StudentId = s.StudentId
+      JOIN MasterCourse mc ON mc.CourseId = scm.CourseId
+      WHERE s.StudentId = @studentId AND mc.CourseId = @courseId
+    `);
+
+  if (!result.recordset.length) {
+    return { data: null, error: "Student or Course not found" };
+  }
+
+  const data = result.recordset[0];
+
+  const missing = [];
+  if (!String(data.name || "").trim()) missing.push("Student Name");
+  if (!String(data.FathersName || "").trim()) missing.push("Father's Name");
+  if (!String(data.CourseName || "").trim()) missing.push("Course Name");
+  if (!String(data.CourseDuration || "").trim()) missing.push("Course Duration");
+
+  if (missing.length) {
+    return {
+      data: null,
+      error: `Cannot generate certificate: missing required data — ${missing.join(
+        ", "
+      )}. Please update the student/course record first.`,
+    };
+  }
+
+  return { data, error: null };
 }
 
 /* ======================================================
@@ -146,40 +212,47 @@ exports.generateCertificate = async (req, res) => {
     if (existingResult.recordset.length) {
       let existing = existingResult.recordset[0];
 
-      // If the stored files were lost from disk, re-render them while
+      // If the stored PDF was lost from disk, re-render it while
       // KEEPING the same certificate record + certificate number.
-      if (
-        !generatedFileExists(existing.PdfFileName) &&
-        !generatedFileExists(existing.DocxFileName)
-      ) {
-        try {
-          const files = await renderCertificateDocuments({
-            studentName: existing.StudentName,
-            fathersName: null,
-            registrationNumber: existing.RegistrationNumber,
-            courseName: existing.CourseName,
-            courseDuration: null,
-            grade: existing.Grade,
-            dateOfJoining: existing.DateOfJoining,
-            completionDate: existing.CompletionDate,
-            issueDate: existing.IssueDate,
-            type: existing.CertificateType,
-          });
+      // Data is always re-fetched from the canonical tables.
+      if (!generatedFileExists(existing.PdfFileName)) {
+        const { data: canonical, error } = await getCanonicalCertificateData(
+          pool,
+          studentId,
+          courseId
+        );
 
-          await pool
-            .request()
-            .input("id", existing.CertificateId)
-            .input("docx", files.docxFileName)
-            .input("pdf", files.pdfFileName)
-            .query(`
-              UPDATE dbo.StudentCertificate
-              SET DocxFileName = @docx, PdfFileName = @pdf, UpdatedOn = GETDATE()
-              WHERE CertificateId = @id
-            `);
+        if (!error) {
+          try {
+            const files = await renderCertificatePdf({
+              studentName: canonical.name,
+              fathersName: canonical.FathersName,
+              registrationNumber: canonical.RegistrationNumber,
+              courseName: canonical.CourseName,
+              courseDuration: canonical.CourseDuration,
+              grade: existing.Grade,
+              dateOfJoining: existing.DateOfJoining,
+              completionDate: existing.CompletionDate,
+              issueDate: existing.IssueDate,
+              type: existing.CertificateType,
+            });
 
-          existing = await fetchCertificateRow(pool, existing.CertificateId);
-        } catch (renderErr) {
-          console.error("Certificate file restore failed:", renderErr.message);
+            await pool
+              .request()
+              .input("id", existing.CertificateId)
+              .input("pdf", files.pdfFileName)
+              .query(`
+                UPDATE dbo.StudentCertificate
+                SET PdfFileName = @pdf, UpdatedOn = GETDATE()
+                WHERE CertificateId = @id
+              `);
+
+            existing = await fetchCertificateRow(pool, existing.CertificateId);
+          } catch (renderErr) {
+            console.error("Certificate file restore failed:", renderErr.message);
+          }
+        } else {
+          console.error("Certificate restore skipped:", error);
         }
       }
 
@@ -189,48 +262,42 @@ exports.generateCertificate = async (req, res) => {
         alreadyExists: true,
         message: `Certificate already exists for this student, course and type (${existing.CertificateNumber}). Returning the existing certificate.`,
         certificate: mapped,
-        previewUrl: mapped.PdfUrl || mapped.DocxUrl,
+        previewUrl: mapped.PdfUrl,
       });
     }
 
-    /* ---------- FETCH STUDENT + COURSE DATA ---------- */
-    const studentResult = await pool
-      .request()
-      .input("studentId", studentId)
-      .input("courseId", courseId)
-      .query(`
-        SELECT TOP 1
-          s.StudentFirstName + ' ' + ISNULL(s.StudentLastName,'') AS name,
-          s.FathersName,
-          s.RegistrationNumber,
-          s.EmailId,
-          mc.CourseName,
-          mc.CourseDuration
-        FROM StudentRegistration s
-        JOIN StudentCourseMap scm ON scm.StudentId = s.StudentId
-        JOIN MasterCourse mc ON mc.CourseId = scm.CourseId
-        WHERE s.StudentId = @studentId AND mc.CourseId = @courseId
-      `);
-
-    if (!studentResult.recordset.length) {
-      return res.status(404).json({ message: "Student or Course not found" });
+    /* ---------- FETCH CANONICAL STUDENT + COURSE DATA ---------- */
+    const { data, error: dataError } = await getCanonicalCertificateData(
+      pool,
+      studentId,
+      courseId
+    );
+    if (dataError) {
+      return res.status(400).json({ message: dataError });
     }
 
-    const data = studentResult.recordset[0];
-
-    /* ---------- RENDER FILES ---------- */
-    const files = await renderCertificateDocuments({
-      studentName: data.name,
-      fathersName: data.FathersName,
-      registrationNumber: data.RegistrationNumber,
-      courseName: data.CourseName,
-      courseDuration: data.CourseDuration,
-      grade,
-      dateOfJoining,
-      completionDate,
-      issueDate,
-      type: certificateType,
-    });
+    /* ---------- RENDER EXACTLY ONE PDF ---------- */
+    // If the DB insert fails afterwards, this file is removed so no
+    // orphaned PDF is left behind.
+    let rendered = null;
+    try {
+      rendered = await renderCertificatePdf({
+        studentName: data.name,
+        fathersName: data.FathersName,
+        registrationNumber: data.RegistrationNumber,
+        courseName: data.CourseName,
+        courseDuration: data.CourseDuration,
+        grade,
+        dateOfJoining,
+        completionDate,
+        issueDate,
+        type: certificateType,
+      });
+    } catch (renderErr) {
+      return res.status(500).json({
+        message: renderErr.message || "Certificate PDF generation failed",
+      });
+    }
 
     /* ---------- PERSIST RECORD (with unique-number retry) ---------- */
     let inserted = null;
@@ -246,6 +313,8 @@ exports.generateCertificate = async (req, res) => {
           .input("studentId", studentId)
           .input("courseId", courseId)
           .input("studentName", (data.name || "").trim())
+          .input("fathersName", data.FathersName || null)
+          .input("courseDuration", data.CourseDuration || null)
           .input("registrationNumber", data.RegistrationNumber || null)
           .input("emailId", data.EmailId || null)
           .input("courseName", data.CourseName || null)
@@ -254,26 +323,27 @@ exports.generateCertificate = async (req, res) => {
           .input("dateOfJoining", dateOfJoining || null)
           .input("completionDate", completionDate || null)
           .input("issueDate", issueDate || null)
-          .input("docx", files.docxFileName)
-          .input("pdf", files.pdfFileName)
+          .input("pdf", rendered.pdfFileName)
           .input("generatedByUserId", req.user?.UserId || null)
           .input("generatedByName", req.user?.UserName || null)
           .query(`
             INSERT INTO dbo.StudentCertificate (
               CertificateNumber, StudentId, CourseId,
-              StudentName, RegistrationNumber, EmailId, CourseName,
+              StudentName, FathersName, CourseDuration,
+              RegistrationNumber, EmailId, CourseName,
               CertificateType, Grade,
               DateOfJoining, CompletionDate, IssueDate,
-              DocxFileName, PdfFileName,
+              PdfFileName,
               Status, GeneratedByUserId, GeneratedByName
             )
             OUTPUT INSERTED.*
             VALUES (
               @certificateNumber, @studentId, @courseId,
-              @studentName, @registrationNumber, @emailId, @courseName,
+              @studentName, @fathersName, @courseDuration,
+              @registrationNumber, @emailId, @courseName,
               @type, @grade,
               @dateOfJoining, @completionDate, @issueDate,
-              @docx, @pdf,
+              @pdf,
               'Issued', @generatedByUserId, @generatedByName
             )
           `);
@@ -299,13 +369,15 @@ exports.generateCertificate = async (req, res) => {
             `);
 
           if (raced.recordset.length) {
+            // Another request won the race — remove our duplicate PDF.
+            removeGeneratedCertificate(rendered.pdfFileName);
             const mapped = mapCertificate(raced.recordset[0], req);
             return res.json({
               success: true,
               alreadyExists: true,
               message: `Certificate already exists (${mapped.CertificateNumber}). Returning the existing certificate.`,
               certificate: mapped,
-              previewUrl: mapped.PdfUrl || mapped.DocxUrl,
+              previewUrl: mapped.PdfUrl,
             });
           }
           // else: certificate number collision — retry with next number
@@ -316,6 +388,8 @@ exports.generateCertificate = async (req, res) => {
     }
 
     if (!inserted) {
+      // Could not persist — remove the orphaned PDF.
+      removeGeneratedCertificate(rendered.pdfFileName);
       throw lastError || new Error("Could not allocate a unique certificate number");
     }
 
@@ -326,11 +400,98 @@ exports.generateCertificate = async (req, res) => {
       alreadyExists: false,
       message: `Certificate ${mapped.CertificateNumber} generated successfully`,
       certificate: mapped,
-      previewUrl: mapped.PdfUrl || mapped.DocxUrl,
+      previewUrl: mapped.PdfUrl,
     });
   } catch (err) {
     console.error("Certificate Generate Error:", err);
     res.status(err.statusCode || 500).json({ message: err.message });
+  }
+};
+
+/* ======================================================
+   PERMANENT DELETE  (ADMIN)
+   DELETE /api/admin/certificate/:id
+====================================================== */
+exports.deleteCertificate = async (req, res) => {
+  try {
+    const pool = await connectDB();
+    const row = await fetchCertificateRow(pool, req.params.id);
+
+    if (!row) {
+      return res.status(404).json({ message: "Certificate not found" });
+    }
+
+    // ---- 1. Determine the exact stored files (by DB reference only,
+    //        never by name/student substring). Legacy records may also
+    //        carry a DocxFileName reference from the old pipeline.
+    const storedFiles = [row.PdfFileName, row.DocxFileName].filter(Boolean);
+
+    // ---- 2. Delete files that actually exist on disk FIRST.
+    //        A missing file is fine (already removed manually) and
+    //        must not block deletion; a genuine I/O failure aborts
+    //        BEFORE the DB record is touched, so we never report
+    //        success with an undeletable file left behind.
+    const filesDeleted = [];
+    const filesMissing = [];
+    for (const fileName of storedFiles) {
+      const absPath = generatedFilePath(fileName);
+      let exists = false;
+      try {
+        fs.accessSync(absPath);
+        exists = true;
+      } catch {
+        exists = false;
+      }
+
+      if (!exists) {
+        filesMissing.push(fileName);
+        continue;
+      }
+
+      const ok = removeGeneratedCertificate(fileName);
+      if (!ok) {
+        return res.status(500).json({
+          message:
+            "Certificate could not be deleted: the stored file could not be removed from storage. Please try again.",
+        });
+      }
+      filesDeleted.push(fileName);
+    }
+
+    // ---- 3. Permanently remove the DB record (hard delete so the
+    //        certificate number / student+course+type are freed and
+    //        the student can regenerate a fresh certificate).
+    const deleteResult = await pool
+      .request()
+      .input("id", row.CertificateId)
+      .query(`
+        DELETE FROM dbo.StudentCertificate
+        WHERE CertificateId = @id AND Active = 1
+      `);
+
+    if (!deleteResult.rowsAffected || deleteResult.rowsAffected[0] === 0) {
+      // Record vanished between our check and delete — restore nothing;
+      // files already removed are harmless orphans of a non-existent
+      // record. Report not-found.
+      return res.status(404).json({ message: "Certificate not found" });
+    }
+
+    if (filesMissing.length) {
+      console.log(
+        `Certificate ${row.CertificateNumber}: ${filesMissing.length} file(s) already missing on disk during delete:`,
+        filesMissing
+      );
+    }
+
+    res.json({
+      success: true,
+      message: `Certificate ${row.CertificateNumber} permanently deleted`,
+      filesDeleted,
+      filesMissing,
+    });
+  } catch (err) {
+    console.error("Certificate Delete Error:", err);
+    res.status(500).json({ message: err.message });
   }
 };
 
@@ -535,36 +696,25 @@ exports.updateCertificateStatus = async (req, res) => {
 };
 
 /* ======================================================
-   FILE DOWNLOAD / PREVIEW (shared)
+   FILE DOWNLOAD / PREVIEW (shared) — PDF ONLY
 ====================================================== */
 function sendCertificateFile(req, res, row) {
-  const format = req.query.format === "docx" ? "docx" : "pdf";
   const inline = req.query.inline === "1" || req.query.inline === "true";
-
-  let fileName =
-    format === "docx"
-      ? row.DocxFileName
-      : row.PdfFileName || row.DocxFileName; // fall back to docx if pdf missing
+  const fileName = row.PdfFileName;
 
   if (!fileName || !generatedFileExists(fileName)) {
     return res.status(404).json({
-      message: "Certificate file not found on server. Please regenerate it from the admin panel.",
+      message:
+        "Certificate PDF not found on server. Please regenerate it from the admin panel.",
     });
   }
 
   const absPath = generatedFilePath(fileName);
-  const ext = path.extname(fileName).toLowerCase();
-  const niceName = `${row.CertificateNumber}${ext}`;
 
-  const mime =
-    ext === ".pdf"
-      ? "application/pdf"
-      : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-  res.setHeader("Content-Type", mime);
+  res.setHeader("Content-Type", "application/pdf");
   res.setHeader(
     "Content-Disposition",
-    `${inline ? "inline" : "attachment"}; filename="${niceName}"`
+    `${inline ? "inline" : "attachment"}; filename="${row.CertificateNumber}.pdf"`
   );
 
   fs.createReadStream(absPath).pipe(res);

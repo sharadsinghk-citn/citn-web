@@ -70,3 +70,7 @@ coverage/
 *.seed
 *.pid
 *.gz
+
+# Generated certificate runtime artifacts (DB is source of truth)
+backend/src/certificates/generated/*
+!backend/src/certificates/generated/.gitkeep

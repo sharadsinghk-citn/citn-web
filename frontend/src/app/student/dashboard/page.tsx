@@ -1368,10 +1368,9 @@ function CertificatesTab({ certificates, formatDate }: any) {
   };
 
   const downloadCertificate = (cert: any) => {
-    const format = cert.HasPdf ? "pdf" : "docx";
     const a = document.createElement("a");
-    a.href = `/api/student/certificates/download/${cert.CertificateId}?format=${format}`;
-    a.download = `${cert.CertificateNumber}.${format}`;
+    a.href = `/api/student/certificates/download/${cert.CertificateId}?format=pdf`;
+    a.download = `${cert.CertificateNumber}.pdf`;
     document.body.appendChild(a);
     a.click();
     a.remove();

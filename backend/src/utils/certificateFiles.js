@@ -1,12 +1,20 @@
 // backend/src/utils/certificateFiles.js
 //
-// Shared helpers for rendering certificate documents (DOCX + PDF).
-// Reuses the exact same template + placeholder conventions already
-// used by adminController.previewCertificate so the generated output
-// stays identical.
+// Certificate rendering helpers.
+//
+// INVARIANT: one certificate => ONE persistent PDF.
+//
+// The DOCX produced by docxtemplater is only an intermediate artifact
+// required by the DOCX->PDF conversion step. It is written to the OS
+// temp directory and deleted immediately after conversion. It is never
+// stored in the certificates directory and never referenced in the
+// database. The conversion script also deletes its own intermediate
+// _temp.pdf, so the only file that ever lands in permanent storage is
+// the canonical final PDF.
 
 const path = require("path");
 const fs = require("fs");
+const os = require("os");
 const PizZip = require("pizzip");
 const Docxtemplater = require("docxtemplater");
 const moment = require("moment");
@@ -52,11 +60,30 @@ function generatedFileExists(fileName) {
 }
 
 /**
- * Renders certificate DOCX (and best-effort PDF) files on disk.
- *
- * @returns {Promise<{docxFileName: string, pdfFileName: string|null}>}
+ * Best-effort file removal. Returns true if the file no longer exists
+ * afterwards (either it was deleted or it was never there). Missing
+ * files are expected and treated as success so that deletion of a
+ * certificate never fails just because its PDF was already removed
+ * from disk.
  */
-async function renderCertificateDocuments({
+function removeFileQuiet(absPath) {
+  if (!absPath) return true;
+  try {
+    if (fs.existsSync(absPath)) fs.unlinkSync(absPath);
+    return true;
+  } catch (err) {
+    console.error("Failed to remove file", absPath, err.message);
+    return !fs.existsSync(absPath);
+  }
+}
+
+/**
+ * Renders the certificate and persists EXACTLY ONE file: the final PDF.
+ *
+ * @returns {Promise<{ pdfFileName: string, pdfPath: string }>}
+ * @throws if the template is missing or the PDF could not be produced.
+ */
+async function renderCertificatePdf({
   studentName,
   fathersName,
   registrationNumber,
@@ -109,48 +136,90 @@ async function renderCertificateDocuments({
   }
 
   const timestamp = Date.now();
-  const safeReg = toCaps(registrationNumber).replace(/[^A-Z0-9_-]/g, "_");
+  const safeReg = toCaps(registrationNumber).replace(/[^A-Z0-9_-]/g, "_") || "STUDENT";
 
-  const docxFileName = `certificate_${safeReg}_${timestamp}.docx`;
   const pdfFileName = `certificate_${safeReg}_${timestamp}.pdf`;
+  const finalPdfPath = generatedFilePath(pdfFileName);
 
-  const savedDocx = generatedFilePath(docxFileName);
-  const savedPdf = generatedFilePath(pdfFileName);
+  // Intermediate DOCX lives in the OS temp dir, never in permanent
+  // storage, and is removed in the finally block below.
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "certgen-"));
+  const tmpDocx = path.join(tmpDir, `certificate_${timestamp}.docx`);
+  const tmpPdf = path.join(tmpDir, `certificate_${timestamp}.pdf`);
+  fs.writeFileSync(tmpDocx, docxBuffer);
 
-  fs.writeFileSync(savedDocx, docxBuffer);
-
-  // -------- PDF CONVERSION (best-effort) --------
-  // Uses the same python script as the existing preview flow.
-  // If conversion fails (e.g. converter unavailable) we still keep
-  // the DOCX and the persistent record — the PDF can be produced
-  // again later from the stored DOCX.
   const pythonScript = path.join(__dirname, "../scripts/convert.py");
+  // Overridable for environments where the interpreter is named
+  // differently (e.g. "python3"); defaults to "python".
+  const pythonBin = process.env.PYTHON_BIN || "python";
 
-  const pdfOk = await new Promise((resolve) => {
-    exec(
-      `python "${pythonScript}" "${savedDocx}" "${savedPdf}"`,
-      (error, stdout, stderr) => {
-        if (error) {
-          console.error("Certificate PDF conversion failed:", stderr || error.message);
-          resolve(false);
-        } else {
-          resolve(true);
+  try {
+    const converted = await new Promise((resolve) => {
+      exec(
+        `"${pythonBin}" "${pythonScript}" "${tmpDocx}" "${tmpPdf}"`,
+        (error, _stdout, stderr) => {
+          if (error) {
+            console.error("Certificate PDF conversion failed:", stderr || error.message);
+            resolve(false);
+          } else {
+            resolve(true);
+          }
         }
-      }
-    );
-  });
+      );
+    });
 
-  return {
-    docxFileName,
-    pdfFileName: pdfOk && fs.existsSync(savedPdf) ? pdfFileName : null,
-  };
+    if (!converted || !fs.existsSync(tmpPdf)) {
+      throw new Error(
+        "PDF could not be generated (conversion failed). No certificate was saved."
+      );
+    }
+
+    // Move the canonical PDF into permanent storage.
+    fs.renameSync(tmpPdf, finalPdfPath);
+  } finally {
+    // Always clean up the temporary working directory (DOCX + any
+    // leftover conversion artifacts).
+    removeFileQuiet(tmpPdf);
+    removeFileQuiet(tmpDocx);
+    try {
+      if (fs.existsSync(tmpDir)) fs.rmdirSync(tmpDir);
+    } catch {
+      /* directory cleanup is best-effort */
+    }
+  }
+
+  return { pdfFileName, pdfPath: finalPdfPath };
+}
+
+/**
+ * Removes a persisted certificate PDF by its stored file name. Missing
+ * files are not an error. Throws only if an existing file could not be
+ * deleted (real I/O failure), so callers can avoid reporting success
+ * when storage cleanup genuinely failed.
+ */
+function removeGeneratedCertificate(fileName) {
+  if (!fileName) return true;
+  const absPath = generatedFilePath(fileName);
+  if (!fs.existsSync(absPath)) {
+    console.log("Certificate file already missing on disk:", fileName);
+    return true;
+  }
+  try {
+    fs.unlinkSync(absPath);
+    return true;
+  } catch (err) {
+    console.error("Failed to delete certificate file", fileName, err.message);
+    return false;
+  }
 }
 
 module.exports = {
   CERTIFICATE_TYPES,
   ALLOWED_GRADES,
   GENERATED_DIR,
-  renderCertificateDocuments,
+  renderCertificatePdf,
   generatedFilePath,
   generatedFileExists,
+  removeGeneratedCertificate,
+  removeFileQuiet,
 };

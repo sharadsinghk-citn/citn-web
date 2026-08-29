@@ -293,18 +293,27 @@ exports.bulkDeleteTableData = async (req, res) => {
 exports.previewCertificate = async (req, res) => {
   try {
     const { studentId, courseId, grade, dateOfJoining, completionDate, issueDate, type } = req.body;
-    const pool = await connectDB();
 
-    // ✅ Helper function (GLOBAL CAPS)
-    function toCaps(value) {
-      return value ? String(value).toUpperCase() : "";
+    if (!studentId || !courseId) {
+      return res.status(400).json({ message: "studentId and courseId are required" });
     }
+
+    // Preview renders exactly ONE temporary PDF. It is NOT a certificate
+    // asset: it is served once for the in-browser preview and removed
+    // shortly afterwards. No DOCX is ever persisted.
+    const {
+      CERTIFICATE_TYPES,
+      renderCertificatePdf,
+      removeGeneratedCertificate,
+    } = require("../utils/certificateFiles");
+
+    const pool = await connectDB();
 
     const result = await pool.request()
       .input("studentId", studentId)
       .input("courseId", courseId)
       .query(`
-        SELECT 
+        SELECT
           s.StudentFirstName + ' ' + ISNULL(s.StudentLastName,'') as name,
           s.FathersName,
           s.RegistrationNumber,
@@ -322,123 +331,29 @@ exports.previewCertificate = async (req, res) => {
 
     const data = result.recordset[0];
 
-    // ✅ Template selection
-    let templateFile = "certificate_template.docx";
-    if (type === "account") templateFile = "accountcert_template.docx";
-    if (type === "diploma") templateFile = "diploma_template.docx";
-    if (type === "diploma_with_image") templateFile = "diploma_template_image.docx";
-    if (type === "certificate_with_image") templateFile = "certificate_template_image.docx";
-
-    const templatePath = path.join(
-      __dirname,
-      "../certificates/templates",
-      templateFile
-    );
-
-    if (!fs.existsSync(templatePath)) {
-      return res.status(400).json({ message: "Template not found" });
-    }
-
-    const content = fs.readFileSync(templatePath, "binary");
-
-    const zip = new PizZip(content);
-
-    const doc = new Docxtemplater(zip, {
-      paragraphLoop: true,
-      linebreaks: true
+    const files = await renderCertificatePdf({
+      studentName: data.name,
+      fathersName: data.FathersName,
+      registrationNumber: `PREVIEW_${data.RegistrationNumber || studentId}`,
+      courseName: data.CourseName,
+      courseDuration: data.CourseDuration,
+      grade,
+      dateOfJoining,
+      completionDate,
+      issueDate,
+      type: CERTIFICATE_TYPES.includes(type) ? type : "basic",
     });
 
-    // ✅ ALL DATA IN CAPS
-    doc.render({
-      NAME: toCaps(data.name),
-      FATHERS_NAME: toCaps(data.FathersName),
-      SELECTED_COURSE: toCaps(data.CourseName),
-      GRADE: toCaps(grade),
-      REG_NUM: toCaps(data.RegistrationNumber),
-      COURSE_DUR: toCaps(data.CourseDuration || "N/A"),
+    const previewUrl = `${req.protocol}://${req.get("host")}/certificates/${files.pdfFileName}`;
 
-      DATE_OF_JOINING: dateOfJoining
-        ? moment(dateOfJoining).format("DD-MM-YYYY")
-        : "",
+    res.json({ success: true, previewUrl });
 
-      COMPLETE_DATE: completionDate
-        ? moment(completionDate).format("DD-MM-YYYY")
-        : "",
-
-      CURRENT_DATE: issueDate
-        ? moment(issueDate).format("DD-MM-YYYY")
-        : moment().format("DD-MM-YYYY"),
-
-      CERTIFICATE_TYPE: toCaps(type)
-    });
-
-    const docxBuffer = doc.getZip().generate({
-      type: "nodebuffer"
-    });
-
-    const timestamp = Date.now();
-
-    // ✅ SAFE + CAPS REG NUMBER
-    const safeReg = toCaps(data.RegistrationNumber)
-      .replace(/[^A-Z0-9_-]/g, "_");
-
-    // -------- STORAGE PATH --------
-    const basePath = path.join(
-      __dirname,
-      "../certificates/generated"
-    );
-
-    if (!fs.existsSync(basePath)) {
-      fs.mkdirSync(basePath, { recursive: true });
-    }
-
-    const savedDocx = path.join(
-      basePath,
-      `certificate_${safeReg}_${timestamp}.docx`
-    );
-
-    const savedPdf = path.join(
-      basePath,
-      `certificate_${safeReg}_${timestamp}.pdf`
-    );
-
-    fs.writeFileSync(savedDocx, docxBuffer);
-
-    console.log("DOCX successfully created:", savedDocx);
-
-    // -------- PYTHON CONVERSION --------
-    const { exec } = require("child_process");
-
-    const pythonScript = path.join(
-      __dirname,
-      "../scripts/convert.py"
-    );
-
-    await new Promise((resolve, reject) => {
-      exec(
-        `python "${pythonScript}" "${savedDocx}" "${savedPdf}"`,
-        (error, stdout, stderr) => {
-          if (error) {
-            console.error("Python Error:", stderr);
-            reject(error);
-          } else {
-            console.log(stdout);
-            resolve();
-          }
-        }
-      );
-    });
-
-    // -------- PREVIEW URL --------
-    const fileName = path.basename(savedPdf);
-
-    const previewUrl = `${req.protocol}://${req.get("host")}/certificates/${fileName}`;
-
-    res.json({
-      success: true,
-      previewUrl
-    });
-
+    // The preview PDF is ephemeral — delete it shortly after the
+    // response so the browser has time to fetch it but it never
+    // accumulates in storage.
+    setTimeout(() => {
+      removeGeneratedCertificate(files.pdfFileName);
+    }, 120000);
   } catch (err) {
     console.error("Certificate Preview Error:", err);
     res.status(500).json({ message: err.message });
