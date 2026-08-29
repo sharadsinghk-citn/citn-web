@@ -60,6 +60,9 @@ require.cache[filesModulePath] = {
   exports: {
     CERTIFICATE_TYPES: ["basic", "account", "diploma", "diploma_with_image", "certificate_with_image"],
     ALLOWED_GRADES: ["S", "A", "B", "C", "D", "E", "F"],
+    IMAGE_CERTIFICATE_TYPES: ["diploma_with_image", "certificate_with_image"],
+    isImageCertificateType: (t) =>
+      ["diploma_with_image", "certificate_with_image"].includes(String(t || "")),
     GENERATED_DIR,
     renderCertificatePdf: renderCertificatePdfMock,
     generatedFilePath,
@@ -288,10 +291,17 @@ function makeRequest() {
         return { recordset: Object.entries(map).map(([type, count]) => ({ type, count })) };
       }
 
-      // --- student "my" list ---
+      // --- student "my" list (only background-image certificate types) ---
       if (sql.includes("WHERE StudentId = @studentId AND Active = 1")) {
+        const imageTypes = ["diploma_with_image", "certificate_with_image"];
+        const imageOnly = sql.includes("CertificateType IN");
         const rows = db.certificates
-          .filter((c) => c.StudentId == inputs.studentId && c.Active === 1)
+          .filter(
+            (c) =>
+              c.StudentId == inputs.studentId &&
+              c.Active === 1 &&
+              (!imageOnly || imageTypes.includes(c.CertificateType))
+          )
           .sort((a, b) => b.CreatedOn - a.CreatedOn);
         return { recordset: rows.map((r) => ({ ...r })) };
       }
@@ -450,16 +460,27 @@ const server = app.listen(0, async () => {
     const dlDocx = await j("GET", "/admin/cert/1/download?format=docx");
     check("docx format request still serves PDF (no docx asset)", (dlDocx.headers.get("content-type") || "").includes("application/pdf"));
 
-    console.log("\n7) Student self-access + ownership enforcement");
+    console.log("\n7) Student self-access — only BACKGROUND-IMAGE certificates shown");
+    // Students only see certificate types with a background image.
+    // Create an image-type certificate (cert 3) alongside plain ones.
+    const gImg = await j("POST", "/admin/generate", { ...payload, type: "certificate_with_image" });
+    check("image cert generated (cert 3)", gImg.status === 201 && gImg.data?.certificate?.CertificateId === 3, gImg.data);
+
+    // Student A owns basic(1), diploma(2, plain), certificate_with_image(3).
     const myA = await j("GET", "/studentA/my");
-    check("student A sees 2 own certs", myA.data.length === 2, myA.data);
+    check("student A sees ONLY the image cert (plain types hidden)", myA.data.length === 1 && myA.data[0].CertificateType === "certificate_with_image", myA.data);
     const myB = await j("GET", "/studentB/my");
     check("student B sees none", myB.data.length === 0);
-    // Cert 2 (diploma) exists and belongs to student A; student B must be blocked.
-    const dlB = await j("GET", "/studentB/my/2/download?format=pdf");
+
+    // Student A can open the image cert...
+    const dlAimg = await j("GET", "/studentA/my/3/download?format=pdf");
+    check("student A downloads own image cert (200)", dlAimg.status === 200, dlAimg.status);
+    // ...but NOT the plain (no-background) cert, even though it is theirs.
+    const dlAplain = await j("GET", "/studentA/my/1/download?format=pdf");
+    check("student A blocked from plain/no-bg cert (404)", dlAplain.status === 404, dlAplain.status);
+    // Another student is blocked from the image cert.
+    const dlB = await j("GET", "/studentB/my/3/download?format=pdf");
     check("student B blocked from other student's cert (403/404)", [403, 404].includes(dlB.status), dlB.status);
-    const dlAown = await j("GET", "/studentA/my/2/download?format=pdf");
-    check("student A downloads own cert (200)", dlAown.status === 200, dlAown.status);
 
     console.log("\n8) Public verification");
     const v1 = await j("GET", "/verify/cert-2026-000001");
@@ -490,7 +511,14 @@ const server = app.listen(0, async () => {
     check("DB record removed", db.certificates.find((c) => c.CertificateId === 2) === undefined);
     check("physical PDF removed from disk", !fs.existsSync(generatedFilePath(pdfBefore)), pdfBefore);
     const lAfter = await j("GET", "/admin/list");
-    check("list no longer contains deleted cert", lAfter.data.length === 1 && lAfter.data[0].CertificateId === 1);
+    check(
+      "admin list no longer contains deleted cert (others remain)",
+      lAfter.data.length === 2 &&
+        lAfter.data.some((c) => c.CertificateId === 1) &&
+        lAfter.data.some((c) => c.CertificateId === 3) &&
+        !lAfter.data.some((c) => c.CertificateId === 2),
+      lAfter.data?.map((c) => c.CertificateId)
+    );
     const vDel = await j("GET", "/verify/CERT-2026-000002");
     check("deleted cert no longer verifies", vDel.status === 404);
 
@@ -538,7 +566,12 @@ const server = app.listen(0, async () => {
     check("PDF restored on disk", fs.existsSync(generatedFilePath(g5.data.certificate.PdfUrl.split("/").pop())));
     check("Father's Name still correct on recovery", g5.data?.certificate?.FathersName === "SURESH SHARMA");
     check("Course Duration still correct on recovery", g5.data?.certificate?.CourseDuration === "12 MONTHS");
-    check("no duplicate record created", db.certificates.length === 1);
+    // DB still holds the image cert (3) + the recovered basic cert;
+    // recovery must not have created a duplicate of the basic one.
+    const basicCerts = db.certificates.filter(
+      (c) => c.StudentId === 1575 && c.CourseId === 7 && c.CertificateType === "basic"
+    );
+    check("no duplicate basic record created on recovery", basicCerts.length === 1, basicCerts.map((c) => c.CertificateNumber));
 
     console.log("\n15) Final storage invariant — one PDF per live certificate");
     const livePdfs = db.certificates

@@ -25,6 +25,8 @@ const { connectDB } = require("../config/db");
 const {
   CERTIFICATE_TYPES,
   ALLOWED_GRADES,
+  IMAGE_CERTIFICATE_TYPES,
+  isImageCertificateType,
   renderCertificatePdf,
   generatedFilePath,
   generatedFileExists,
@@ -741,7 +743,9 @@ exports.downloadCertificateAdmin = async (req, res) => {
    STUDENT SELF-SERVICE
 ====================================================== */
 
-/* GET /api/students/certificates/my  (STUDENT) */
+/* GET /api/students/certificates/my  (STUDENT)
+   Students only see certificates generated from the background-image
+   templates; the plain (no-background) certificate types are hidden. */
 exports.getMyCertificates = async (req, res) => {
   try {
     const studentId = req.user?.StudentId;
@@ -757,7 +761,9 @@ exports.getMyCertificates = async (req, res) => {
       .input("studentId", studentId)
       .query(`
         SELECT * FROM dbo.StudentCertificate
-        WHERE StudentId = @studentId AND Active = 1
+        WHERE StudentId = @studentId
+          AND Active = 1
+          AND CertificateType IN ('${IMAGE_CERTIFICATE_TYPES.join("','")}')
         ORDER BY CreatedOn DESC
       `);
 
@@ -787,6 +793,12 @@ exports.downloadMyCertificate = async (req, res) => {
     // 🔐 Ownership enforced on the backend, not just the UI.
     if (Number(row.StudentId) !== Number(studentId)) {
       return res.status(403).json({ message: "You can only access your own certificates" });
+    }
+
+    // Students may only open background-image certificates; plain
+    // (no-background) certificate types are not exposed to students.
+    if (!isImageCertificateType(row.CertificateType)) {
+      return res.status(404).json({ message: "Certificate not found" });
     }
 
     sendCertificateFile(req, res, row);

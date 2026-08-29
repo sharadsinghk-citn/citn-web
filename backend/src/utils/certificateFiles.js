@@ -33,6 +33,17 @@ const CERTIFICATE_TYPES = [
 
 const ALLOWED_GRADES = ["S", "A", "B", "C", "D", "E", "F"];
 
+// Certificate types whose DOCX template includes the designed background
+// image. The plain templates (basic/account/diploma) have no background.
+// Students are only shown the certificates with a background.
+const IMAGE_CERTIFICATE_TYPES = CERTIFICATE_TYPES.filter((t) =>
+  t.includes("with_image")
+);
+
+function isImageCertificateType(type) {
+  return IMAGE_CERTIFICATE_TYPES.includes(String(type || ""));
+}
+
 function toCaps(value) {
   return value ? String(value).toUpperCase() : "";
 }
@@ -216,6 +227,8 @@ function removeGeneratedCertificate(fileName) {
 module.exports = {
   CERTIFICATE_TYPES,
   ALLOWED_GRADES,
+  IMAGE_CERTIFICATE_TYPES,
+  isImageCertificateType,
   GENERATED_DIR,
   renderCertificatePdf,
   generatedFilePath,

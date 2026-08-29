@@ -551,7 +551,7 @@ const fetchFeeHistory = async () => {
                     { id: "courses", label: "My Courses", icon: BookOpen, count: courses.length },
                     { id: "fees", label: "Fees", icon: CreditCard, count: feeHistory.filter(f => f.Status === "Paid").length },
                     { id: "marks", label: "Marks", icon: Award, count: markHistory.length },
-                    { id: "certificates", label: "My Certificates", icon: GraduationCap, count: certificates.length },
+                    { id: "certificates", label: "My Certificates", icon: GraduationCap, count: certificates.filter((c: any) => ["diploma_with_image", "certificate_with_image"].includes(c.CertificateType)).length },
                   ].map((item) => {
                     const Icon = item.icon;
                     return (
@@ -1351,7 +1351,14 @@ function MarksTab({ markHistory, formatDate }: any) {
    database — the same certificate stays available on every
    login, and is never regenerated on view.
 ====================================================== */
+// Students are only shown certificates generated from the
+// background-image templates (plain templates have no background).
+const IMAGE_CERTIFICATE_TYPES = ["diploma_with_image", "certificate_with_image"];
+
 function CertificatesTab({ certificates, formatDate }: any) {
+  certificates = (certificates || []).filter((c: any) =>
+    IMAGE_CERTIFICATE_TYPES.includes(c.CertificateType)
+  );
   const typeLabels: Record<string, string> = {
     basic: "Basic Certificate",
     account: "Accounts Certificate",
