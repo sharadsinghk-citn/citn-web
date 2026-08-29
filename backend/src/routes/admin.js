@@ -140,5 +140,8 @@ router.get("/certificate/:id/download", roleCheck("admin"), certificate.download
 // Revoke / restore a certificate
 router.put("/certificate/:id/status", roleCheck("admin"), certificate.updateCertificateStatus);
 
+// Permanently delete a certificate (DB record + stored PDF)
+router.delete("/certificate/:id", roleCheck("admin"), certificate.deleteCertificate);
+
 
 module.exports = router;

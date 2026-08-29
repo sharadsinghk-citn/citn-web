@@ -17,6 +17,7 @@ import {
   Banknote,
   Award,
   Images,
+  Youtube,
 } from "lucide-react";
 
 const menuItems = [
@@ -44,7 +45,8 @@ const menuItems = [
     subItems: [
       { title: "Gallery", href: "/admin/content/gallery" },
       { title: "Gallery categories", href: "/admin/content/gallery/categories" },
-      { title: "Social media", href: "/admin/content/social" },
+      { title: "Social media (Instagram)", href: "/admin/content/social" },
+      { title: "YouTube videos", href: "/admin/content/videos" },
       { title: "Homepage", href: "/admin/content/homepage" },
       { title: "Media library", href: "/admin/content/media" },
     ],

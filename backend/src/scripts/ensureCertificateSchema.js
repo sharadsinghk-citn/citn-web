@@ -14,6 +14,21 @@ async function tableExists(pool, table) {
   return result.recordset.length > 0;
 }
 
+async function columnExists(pool, table, column) {
+  const result = await pool
+    .request()
+    .input("table", table)
+    .input("column", column)
+    .query(`
+      SELECT 1 AS ok
+      FROM INFORMATION_SCHEMA.COLUMNS
+      WHERE TABLE_SCHEMA = 'dbo'
+        AND TABLE_NAME = @table
+        AND COLUMN_NAME = @column
+    `);
+  return result.recordset.length > 0;
+}
+
 async function indexExists(pool, table, indexName) {
   const result = await pool
     .request()
@@ -46,6 +61,8 @@ async function ensureCertificateSchema() {
         StudentId           INT           NOT NULL,
         CourseId            INT           NOT NULL,
         StudentName         NVARCHAR(200) NULL,
+        FathersName         NVARCHAR(200) NULL,
+        CourseDuration      NVARCHAR(100) NULL,
         RegistrationNumber  NVARCHAR(100) NULL,
         EmailId             NVARCHAR(200) NULL,
         CourseName          NVARCHAR(200) NULL,
@@ -65,6 +82,26 @@ async function ensureCertificateSchema() {
       )
     `);
     console.log("✅ Created table dbo.StudentCertificate");
+  }
+
+  // ---- Migrations for databases created before FathersName /
+  //      CourseDuration were stored on the certificate record ----
+  if (!(await columnExists(pool, "StudentCertificate", "FathersName"))) {
+    await pool
+      .request()
+      .query(
+        "ALTER TABLE dbo.StudentCertificate ADD FathersName NVARCHAR(200) NULL"
+      );
+    console.log("✅ Added column StudentCertificate.FathersName");
+  }
+
+  if (!(await columnExists(pool, "StudentCertificate", "CourseDuration"))) {
+    await pool
+      .request()
+      .query(
+        "ALTER TABLE dbo.StudentCertificate ADD CourseDuration NVARCHAR(100) NULL"
+      );
+    console.log("✅ Added column StudentCertificate.CourseDuration");
   }
 
   // Certificate numbers must never repeat.

@@ -5,6 +5,7 @@ import Link from "next/link";
 import DarkCTA from "@/components/DarkCTA";
 import AboutGallery from "@/components/AboutGallery";
 import SocialFeed from "@/components/SocialFeed";
+import VideoFeed from "@/components/VideoFeed";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
 import BoxFrame from "@/components/motion/BoxFrame";
@@ -179,6 +180,8 @@ export default function AboutPage() {
       </section>
 
       <AboutGallery />
+
+      <VideoFeed placement="about" title="From our YouTube channel" />
 
       <SocialFeed placement="about" title="From CITN" />
 

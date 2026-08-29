@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Plus,
   ListChecks,
+  Trash2,
 } from "lucide-react";
 import { toast } from "react-toastify";
 
@@ -245,6 +246,46 @@ export default function CertificatesPage() {
       toast.error(err.message || "Failed to update status");
     } finally {
       setStatusUpdating(false);
+    }
+  };
+
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const deleteCertificate = async (cert: CertificateRecord) => {
+    const confirmed = window.confirm(
+      `Permanently delete certificate ${cert.CertificateNumber} for ${cert.StudentName}?\n\n` +
+        "This will permanently remove the certificate record AND its stored PDF file from the server. " +
+        "This action cannot be undone."
+    );
+    if (!confirmed) return;
+
+    setDeletingId(cert.CertificateId);
+    try {
+      const res = await fetch(`/api/admin/certificate/${cert.CertificateId}`, {
+        method: "DELETE",
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to delete certificate");
+      }
+
+      toast.success(data.message || "Certificate permanently deleted");
+
+      // Remove from local state immediately, then refetch authoritative data
+      setCertificates((prev) =>
+        prev.filter((c) => c.CertificateId !== cert.CertificateId)
+      );
+      setTotal((t) => Math.max(0, t - 1));
+      if (selectedCert?.CertificateId === cert.CertificateId) {
+        setSelectedCert(null);
+      }
+      fetchCertificates({ silent: true });
+      fetchStats();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete certificate");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -592,12 +633,22 @@ export default function CertificatesPage() {
                             </button>
                             <button
                               title="Download PDF"
-                              onClick={() =>
-                                downloadCertificate(cert, cert.HasPdf ? "pdf" : "docx")
-                              }
+                              onClick={() => downloadCertificate(cert, "pdf")}
                               className="p-2 rounded-lg hover:bg-gray-100 text-gray-600"
                             >
                               <Download size={16} />
+                            </button>
+                            <button
+                              title="Permanently delete certificate"
+                              disabled={deletingId === cert.CertificateId}
+                              onClick={() => deleteCertificate(cert)}
+                              className="p-2 rounded-lg hover:bg-red-50 text-red-600 disabled:opacity-50"
+                            >
+                              {deletingId === cert.CertificateId ? (
+                                <Loader2 size={16} className="animate-spin" />
+                              ) : (
+                                <Trash2 size={16} />
+                              )}
                             </button>
                           </div>
                         </td>
@@ -824,12 +875,7 @@ export default function CertificatesPage() {
                     <Eye size={15} /> View
                   </button>
                   <button
-                    onClick={() =>
-                      downloadCertificate(
-                        lastGenerated,
-                        lastGenerated.HasPdf ? "pdf" : "docx"
-                      )
-                    }
+                    onClick={() => downloadCertificate(lastGenerated, "pdf")}
                     className="bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-green-700"
                   >
                     <Download size={15} /> Download
@@ -890,11 +936,16 @@ export default function CertificatesPage() {
                     <Download size={15} /> PDF
                   </button>
                   <button
-                    onClick={() => downloadCertificate(selectedCert, "docx")}
-                    disabled={!selectedCert.HasDocx}
-                    className="border px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-gray-50 disabled:opacity-40"
+                    onClick={() => deleteCertificate(selectedCert)}
+                    disabled={deletingId === selectedCert.CertificateId}
+                    className="border border-red-200 bg-red-50 text-red-700 px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-red-100 disabled:opacity-50"
                   >
-                    <Download size={15} /> DOCX
+                    {deletingId === selectedCert.CertificateId ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <Trash2 size={15} />
+                    )}
+                    Delete
                   </button>
                   {selectedCert.Status === "Issued" ? (
                     <button
@@ -930,10 +981,12 @@ export default function CertificatesPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
                 {[
                   ["Student Name", selectedCert.StudentName],
+                  ["Father's Name", (selectedCert as any).FathersName || "—"],
                   ["Registration No.", selectedCert.RegistrationNumber || "—"],
                   ["Student ID", String(selectedCert.StudentId)],
                   ["Email", selectedCert.EmailId || "—"],
                   ["Course", selectedCert.CourseName || "—"],
+                  ["Course Duration", (selectedCert as any).CourseDuration || "—"],
                   [
                     "Certificate Type",
                     TYPE_LABELS[selectedCert.CertificateType] ||

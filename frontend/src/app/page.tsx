@@ -7,6 +7,7 @@ import StatCounter from "@/components/StatCounter";
 import PromoBanner from "@/components/PromoBanner";
 import GalleryCollage from "@/components/GalleryCollage";
 import SocialFeed from "@/components/SocialFeed";
+import VideoFeed from "@/components/VideoFeed";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
 import BoxFrame from "@/components/motion/BoxFrame";
@@ -147,6 +148,8 @@ export default function Home() {
       </section>
 
       <GalleryCollage />
+
+      <VideoFeed placement="homepage" title="From our YouTube channel" />
 
       <SocialFeed placement="homepage" title="From CITN" />
 

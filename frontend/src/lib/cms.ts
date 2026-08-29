@@ -44,6 +44,7 @@ export type PublicSocialItem = {
   Platform?: string;
   ContentType?: string;
   Url: string;
+  ExternalId?: string;
   Title?: string;
   Caption?: string;
   ThumbnailUrl?: string;
@@ -52,6 +53,11 @@ export type PublicSocialItem = {
   PublishDate?: string;
   CreatedOn?: string;
 };
+
+export function youtubeEmbedUrl(item: PublicSocialItem): string {
+  if (item.ExternalId) return `https://www.youtube.com/embed/${item.ExternalId}`;
+  return item.Url;
+}
 
 export const CAMPUS_GALLERY_FALLBACK: PublicGalleryItem[] = [
   {
