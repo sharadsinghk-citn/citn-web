@@ -8,6 +8,8 @@ import EmptyCourses from "@/components/EmptyCourses";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
 import type { PublicCourse } from "@/lib/theme";
+import DynamicSectionsProvider from "@/components/sections/DynamicSectionsProvider";
+import SectionSlot from "@/components/sections/SectionSlot";
 
 export default function CoursesBrowser() {
   const searchParams = useSearchParams();
@@ -132,7 +134,9 @@ export default function CoursesBrowser() {
   );
 
   return (
+    <DynamicSectionsProvider page="courses">
     <main className="min-h-screen bg-[#fafafa]">
+      <SectionSlot anchor="hero" placement="before" />
       <section className="mesh-grid">
         <div className="page-wrap pt-28 pb-8 md:pt-32">
           <Reveal clip>
@@ -155,7 +159,9 @@ export default function CoursesBrowser() {
           </div>
         </div>
       </section>
+      <SectionSlot anchor="hero" placement="after" />
 
+      <SectionSlot anchor="catalog" placement="before" />
       <section className="page-wrap pb-20">
         <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
           <aside className="hidden border border-neutral-200 bg-white p-5 lg:block">
@@ -180,6 +186,9 @@ export default function CoursesBrowser() {
           </div>
         </div>
       </section>
+      <SectionSlot anchor="catalog" placement="after" />
+
+      <SectionSlot anchor="footer" placement="before" />
 
       {drawer && (
         <div className="fixed inset-0 z-[90] lg:hidden">
@@ -196,5 +205,6 @@ export default function CoursesBrowser() {
         </div>
       )}
     </main>
+    </DynamicSectionsProvider>
   );
 }
