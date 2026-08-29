@@ -89,6 +89,32 @@ function removeFileQuiet(absPath) {
 }
 
 /**
+ * Moves a file, working across different drives/volumes (EXDEV).
+ *
+ * `fs.renameSync` fails with EXDEV ("cross-device link not permitted")
+ * when the source temp folder and the destination storage folder are on
+ * different drives — e.g. OS temp on C:\ and the app on E:\. On that
+ * path we fall back to copy-then-delete and verify the destination.
+ */
+function moveFileSync(src, dest) {
+  try {
+    fs.renameSync(src, dest);
+  } catch (err) {
+    if (err && (err.code === "EXDEV" || err.code === "EPERM" || err.code === "EACCES")) {
+      // Cross-volume (or locked) move — copy across, then remove source.
+      fs.copyFileSync(src, dest);
+      removeFileQuiet(src);
+    } else {
+      throw err;
+    }
+  }
+
+  if (!fs.existsSync(dest) || fs.statSync(dest).size === 0) {
+    throw new Error("Failed to move generated PDF into storage (destination missing or empty)");
+  }
+}
+
+/**
  * Renders the certificate and persists EXACTLY ONE file: the final PDF.
  *
  * @returns {Promise<{ pdfFileName: string, pdfPath: string }>}
@@ -185,8 +211,10 @@ async function renderCertificatePdf({
       );
     }
 
-    // Move the canonical PDF into permanent storage.
-    fs.renameSync(tmpPdf, finalPdfPath);
+    // Move the canonical PDF into permanent storage. Cross-device
+    // safe: the OS temp dir (often C:\) and storage (e.g. E:\) may be
+    // on different drives, where a plain rename fails with EXDEV.
+    moveFileSync(tmpPdf, finalPdfPath);
   } finally {
     // Always clean up the temporary working directory (DOCX + any
     // leftover conversion artifacts).
@@ -235,4 +263,5 @@ module.exports = {
   generatedFileExists,
   removeGeneratedCertificate,
   removeFileQuiet,
+  moveFileSync,
 };
