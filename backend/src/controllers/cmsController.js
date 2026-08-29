@@ -18,7 +18,7 @@ function bool(value, fallback = 0) {
 
 function parseInstagram(url) {
   const match = String(url || "").match(
-    /instagram\.com\/(p|reel|reels|tv)\/([^/?#]+)/i
+    /(?:instagram\.com|instagr\.am)\/(p|reel|reels|tv)\/([^/?#]+)/i
   );
   if (!match) return { ok: false };
   const kind = match[1].toLowerCase();
@@ -27,6 +27,42 @@ function parseInstagram(url) {
     contentType: kind === "p" ? "post" : "reel",
     externalId: match[2],
   };
+}
+
+function parseYouTube(url) {
+  const value = String(url || "").trim();
+  let id = null;
+  let kind = "video";
+  const shorts = value.match(/youtube\.com\/shorts\/([A-Za-z0-9_-]{6,})/i);
+  const live = value.match(/youtube\.com\/live\/([A-Za-z0-9_-]{6,})/i);
+  const embed = value.match(/youtube\.com\/embed\/([A-Za-z0-9_-]{6,})/i);
+  const watch = value.match(/[?&]v=([A-Za-z0-9_-]{6,})/i);
+  const short = value.match(/youtu\.be\/([A-Za-z0-9_-]{6,})/i);
+  if (shorts) { id = shorts[1]; kind = "shorts"; }
+  else if (live) { id = live[1]; kind = "live"; }
+  else if (embed) { id = embed[1]; }
+  else if (watch) { id = watch[1]; }
+  else if (short) { id = short[1]; }
+  if (!id) return { ok: false };
+  return {
+    ok: true,
+    contentType: kind,
+    externalId: id,
+    thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    embedUrl: `https://www.youtube.com/embed/${id}`,
+  };
+}
+
+function detectPlatform(url) {
+  const value = String(url || "");
+  if (/youtube\.com|youtu\.be/i.test(value)) return "YouTube";
+  if (/instagram\.com|instagr\.am/i.test(value)) return "Instagram";
+  return null;
+}
+
+function parseSocialUrl(platform, url) {
+  if (platform === "YouTube") return parseYouTube(url);
+  return parseInstagram(url);
 }
 
 async function saveUploadedMedia(pool, file, altText) {
@@ -387,7 +423,7 @@ exports.reorderGalleryItems = async (req, res) => {
 
 exports.listSocial = async (req, res) => {
   try {
-    const { q, placement } = req.query;
+    const { q, placement, platform } = req.query;
     const pool = await connectDB();
     const request = pool.request();
     let where = "WHERE Active=1";
@@ -398,6 +434,10 @@ exports.listSocial = async (req, res) => {
     if (placement) {
       request.input("placement", placement);
       where += " AND (Placement=@placement OR Placement='both')";
+    }
+    if (platform) {
+      request.input("platform", platform);
+      where += " AND Platform=@platform";
     }
     const result = await request.query(`
       SELECT * FROM dbo.CmsSocialPost ${where} ORDER BY DisplayOrder, SocialId DESC
@@ -411,13 +451,22 @@ exports.listSocial = async (req, res) => {
 exports.createSocial = async (req, res) => {
   try {
     const url = String(req.body.url || "").trim();
-    if (!url) return res.status(400).json({ message: "Instagram URL is required" });
-    const parsed = parseInstagram(url);
+    const platform = req.body.platform || detectPlatform(url) || "Instagram";
+    if (!url) {
+      const label = platform === "YouTube" ? "YouTube URL" : "Instagram URL";
+      return res.status(400).json({ message: `${label} is required` });
+    }
+    const parsed = parseSocialUrl(platform, url);
     if (!parsed.ok) {
-      return res.status(400).json({ message: "Enter a valid Instagram post or reel URL" });
+      return res.status(400).json({
+        message:
+          platform === "YouTube"
+            ? "Enter a valid YouTube video URL"
+            : "Enter a valid Instagram post or reel URL",
+      });
     }
     const pool = await connectDB();
-    let thumbnailUrl = req.body.thumbnailUrl || null;
+    let thumbnailUrl = req.body.thumbnailUrl || parsed.thumbnail || null;
     let mediaId = req.body.mediaId || null;
     if (req.file) {
       const saved = await saveUploadedMedia(pool, req.file, req.body.title);
@@ -427,7 +476,7 @@ exports.createSocial = async (req, res) => {
     const max = await pool.request().query("SELECT ISNULL(MAX(DisplayOrder),0)+1 AS n FROM dbo.CmsSocialPost");
     await pool
       .request()
-      .input("Platform", req.body.platform || "Instagram")
+      .input("Platform", platform)
       .input("ContentType", req.body.contentType || parsed.contentType)
       .input("Url", url)
       .input("ExternalId", parsed.externalId)
@@ -455,19 +504,23 @@ exports.createSocial = async (req, res) => {
 exports.updateSocial = async (req, res) => {
   try {
     const url = String(req.body.url || "").trim();
-    const parsed = url ? parseInstagram(url) : { ok: true, contentType: req.body.contentType, externalId: req.body.externalId };
+    const platform = req.body.platform || (url ? detectPlatform(url) : null) || "Instagram";
+    const parsed = url ? parseSocialUrl(platform, url) : null;
     if (url && !parsed.ok) {
-      return res.status(400).json({ message: "Enter a valid Instagram post or reel URL" });
+      return res.status(400).json({
+        message:
+          platform === "YouTube"
+            ? "Enter a valid YouTube video URL"
+            : "Enter a valid Instagram post or reel URL",
+      });
     }
     const pool = await connectDB();
     let extra = "";
     const request = pool
       .request()
       .input("id", req.params.id)
-      .input("Platform", req.body.platform || "Instagram")
-      .input("ContentType", req.body.contentType || parsed.contentType || "post")
-      .input("Url", url)
-      .input("ExternalId", parsed.externalId || null)
+      .input("Platform", platform)
+      .input("ContentType", req.body.contentType || (parsed && parsed.contentType) || "post")
       .input("Title", req.body.title || null)
       .input("Caption", req.body.caption || null)
       .input("Placement", req.body.placement || "homepage")
@@ -476,15 +529,24 @@ exports.updateSocial = async (req, res) => {
       .input("DisplayOrder", req.body.displayOrder ?? 0)
       .input("PublishDate", req.body.publishDate || null);
 
+    if (url) {
+      request.input("Url", url).input("ExternalId", parsed.externalId);
+      extra += ", Url=@Url, ExternalId=@ExternalId";
+      if (parsed.thumbnail && !req.file) {
+        request.input("ThumbnailUrl", parsed.thumbnail);
+        extra += ", ThumbnailUrl=@ThumbnailUrl";
+      }
+    }
+
     if (req.file) {
       const saved = await saveUploadedMedia(pool, req.file, req.body.title);
       request.input("ThumbnailUrl", saved.url).input("MediaId", saved.mediaId);
-      extra = ", ThumbnailUrl=@ThumbnailUrl, MediaId=@MediaId";
+      extra += ", ThumbnailUrl=@ThumbnailUrl, MediaId=@MediaId";
     }
 
     await request.query(`
       UPDATE dbo.CmsSocialPost
-      SET Platform=@Platform, ContentType=@ContentType, Url=@Url, ExternalId=@ExternalId,
+      SET Platform=@Platform, ContentType=@ContentType,
           Title=@Title, Caption=@Caption, Placement=@Placement, Featured=@Featured,
           Published=@Published, DisplayOrder=@DisplayOrder, PublishDate=@PublishDate
           ${extra}
@@ -966,15 +1028,18 @@ exports.publicGallery = async (req, res) => {
 exports.publicSocial = async (req, res) => {
   try {
     const placement = req.query.placement || "homepage";
+    const platform = req.query.platform || "Instagram";
     const pool = await connectDB();
     const result = await pool
       .request()
       .input("placement", placement)
+      .input("platform", platform)
       .query(`
         SELECT SocialId, Platform, ContentType, Url, ExternalId, Title, Caption,
                ThumbnailUrl, Placement, Featured, DisplayOrder, PublishDate, CreatedOn
         FROM dbo.CmsSocialPost
         WHERE Active=1 AND Published=1
+          AND Platform=@platform
           AND (Placement=@placement OR Placement='both')
           AND (PublishDate IS NULL OR PublishDate <= GETDATE())
         ORDER BY Featured DESC, DisplayOrder, SocialId DESC

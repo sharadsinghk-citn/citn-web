@@ -5,6 +5,7 @@ import Link from "next/link";
 const cards = [
   { href: "/admin/content/gallery", title: "Gallery", body: "Upload and publish campus photos" },
   { href: "/admin/content/social", title: "Social media", body: "Instagram posts and reels" },
+  { href: "/admin/content/videos", title: "YouTube videos", body: "Videos from the institution's YouTube channel" },
   { href: "/admin/content/homepage", title: "Homepage", body: "Hero slides and promotions" },
   { href: "/admin/content/media", title: "Media library", body: "Shared images and videos" },
 ];
