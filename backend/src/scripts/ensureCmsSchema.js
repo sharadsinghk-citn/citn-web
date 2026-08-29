@@ -230,21 +230,21 @@ async function ensureCmsSchema() {
   if (!tagCount.recordset[0].c) {
     await pool.request().query(`
       INSERT INTO dbo.CmsCourseTag (Name, Slug, Active) VALUES
-      ('Beginner', 'beginner'),
-      ('Intermediate', 'intermediate'),
-      ('Advanced', 'advanced'),
-      ('Job Oriented', 'job-oriented'),
-      ('Certificate', 'certificate'),
-      ('Diploma', 'diploma'),
-      ('Data Entry', 'data-entry'),
-      ('Tally', 'tally'),
-      ('MS Office', 'ms-office'),
-      ('Web Development', 'web-development'),
-      ('Graphic Design', 'graphic-design'),
-      ('English', 'english'),
-      ('Accounting', 'accounting'),
-      ('Short Term', 'short-term'),
-      ('Career', 'career')
+      ('Beginner', 'beginner', 1),
+      ('Intermediate', 'intermediate', 1),
+      ('Advanced', 'advanced', 1),
+      ('Job Oriented', 'job-oriented', 1),
+      ('Certificate', 'certificate', 1),
+      ('Diploma', 'diploma', 1),
+      ('Data Entry', 'data-entry', 1),
+      ('Tally', 'tally', 1),
+      ('MS Office', 'ms-office', 1),
+      ('Web Development', 'web-development', 1),
+      ('Graphic Design', 'graphic-design', 1),
+      ('English', 'english', 1),
+      ('Accounting', 'accounting', 1),
+      ('Short Term', 'short-term', 1),
+      ('Career', 'career', 1)
     `);
     console.log("✅ Seeded CmsCourseTag");
   }
