@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Award,
   BookOpen,
@@ -58,7 +59,10 @@ function useDebounce(value: string, delay = 300) {
 
 /* ================= MAIN ================= */
 
-export default function TeacherMarksPage() {
+function TeacherMarksContent() {
+  const searchParams = useSearchParams();
+  const initialStudentId = searchParams.get("studentId");
+
   /* DATA */
   const [courses, setCourses] = useState<Course[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -96,8 +100,17 @@ export default function TeacherMarksPage() {
 
     fetch("/api/teacher/mycourse/students")
       .then((r) => r.json())
-      .then((d) => setStudents(d.students || []));
-  }, []);
+      .then((d) => {
+        const list = d.students || [];
+        setStudents(list);
+        if (initialStudentId) {
+          const matched = list.find(
+            (s: Student) => String(s.StudentId) === String(initialStudentId)
+          );
+          if (matched) setSelectedStudent(matched);
+        }
+      });
+  }, [initialStudentId]);
 
   /* ================= SEARCH FILTER ================= */
 
@@ -204,10 +217,20 @@ export default function TeacherMarksPage() {
     setLoading(false);
 
     if (!res.ok) {
-      alert("Save failed");
+      const err = await res.json().catch(() => ({}));
+      alert(err.message || "Save failed");
       return;
     }
 
+    const saved = await res.json().catch(() => null);
+    setExistingMarks({
+      TheoryObtainMarks: theory,
+      PracticaObtainMarks: practical,
+      AssignmentObtainMarks: assignment,
+      VivaObtainMarks: viva,
+      Percentage: saved?.percentage || percentage,
+      Grade: saved?.grade || "",
+    });
     alert(existingMarks ? "Updated" : "Saved");
   }
 
@@ -434,6 +457,14 @@ export default function TeacherMarksPage() {
       )}
 
     </div>
+  );
+}
+
+export default function TeacherMarksPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-center text-gray-500">Loading...</div>}>
+      <TeacherMarksContent />
+    </Suspense>
   );
 }
 

@@ -2,7 +2,11 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { gzipJson } from "@/lib/gzipJson";
 
-const BACKEND_URL = process.env.BACKEND_URL!;
+const BACKEND_URL =
+  process.env.BACKEND_URL ||
+  process.env.NEXT_PUBLIC_BACKEND_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:5000";
 
 export async function GET(request: NextRequest) {
   const token = (await cookies()).get("token")?.value;

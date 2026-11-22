@@ -2,6 +2,7 @@ const express = require("express");
 const auth = require("../middleware/auth");
 const roleCheck = require("../middleware/roleCheck");
 const admin = require("../controllers/adminController");
+const teacher = require("../controllers/teacherController");
 const router = express.Router();
 const multer = require("multer");
 const report = require("../controllers/report");
@@ -142,6 +143,28 @@ router.put("/certificate/:id/status", roleCheck("admin"), certificate.updateCert
 
 // Permanently delete a certificate (DB record + stored PDF)
 router.delete("/certificate/:id", roleCheck("admin"), certificate.deleteCertificate);
+
+/* ======================================================
+   STUDENT MARKS & FACULTY ACADEMIC PERMISSIONS FOR ADMIN
+====================================================== */
+// Marks CRUD / upload / update
+router.get("/marks/all", roleCheck("admin"), teacher.getAllMarks);
+router.get("/marks/student/:studentId/course/:courseId/exam/:examId", roleCheck("admin"), teacher.getStudentMarks);
+router.post("/marks/student/:studentId/course/:courseId/exam/:examId", roleCheck("admin"), teacher.upsertMarks);
+router.put("/marks/student/:studentId/course/:courseId/exam/:examId", roleCheck("admin"), teacher.upsertMarks);
+router.delete("/marks/:marksId", roleCheck("admin"), teacher.deleteMarks);
+
+// Exams by course
+router.get("/exams/course/:courseId", roleCheck("admin"), teacher.getExamsByCourse);
+
+// Attendance & course resources/assignments (faculty parity)
+router.get("/attendance/student/:studentId/course/:courseId", roleCheck("admin"), teacher.getAttendanceHistory);
+router.post("/attendance/student/:studentId/course/:courseId", roleCheck("admin"), teacher.markAttendance);
+router.put("/attendance/:attendanceId", roleCheck("admin"), teacher.editAttendance);
+router.post("/upload/resource/:courseId", roleCheck("admin"), upload.single("file"), teacher.uploadCourseResource);
+router.post("/upload/assignment/:courseId", roleCheck("admin"), upload.single("file"), teacher.uploadAssignment);
+router.delete("/resource/delete/:courseId/:resourceId", roleCheck("admin"), teacher.deleteCourseResource);
+router.delete("/assignment/delete", roleCheck("admin"), teacher.deleteCourseAssignment);
 
 
 module.exports = router;

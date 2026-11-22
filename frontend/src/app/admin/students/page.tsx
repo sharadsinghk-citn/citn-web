@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import DataTable from "@/components/admin/DataTable";
-import { Plus, UserPlus } from "lucide-react";
+import { Plus, UserPlus, Award } from "lucide-react";
 import UpdateStudentPopup from "@/components/admin/UpdateStudentPopup";
 
 
@@ -198,7 +198,7 @@ const filteredStudents = students.filter(s =>
           <p className="text-gray-600">Manage all registered students</p>
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button
             onClick={() => router.push("/admin/students/add")}
             className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800"
@@ -208,11 +208,19 @@ const filteredStudents = students.filter(s =>
           </button>
 
           <button
-            onClick={() => router.push("/admin/students/assign")}
+            onClick={() => router.push("/admin/students/assign-course")}
             className="flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50"
           >
             <UserPlus size={16} />
             Assign Course
+          </button>
+
+          <button
+            onClick={() => router.push("/admin/marks")}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            <Award size={16} />
+            Manage Marks
           </button>
         </div>
       </div>

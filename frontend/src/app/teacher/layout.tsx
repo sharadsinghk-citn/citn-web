@@ -22,11 +22,11 @@ export default function TeacherLayout({
   useEffect(() => {
     if (!loading) {
       if (!token) router.replace("/login");
-      else if (user?.role !== "teacher") router.replace("/");
+      else if (user?.role !== "teacher" && user?.role !== "admin") router.replace("/");
     }
   }, [token, user, loading, router]);
 
-  if (loading || !token || !user || user.role !== "teacher") return null;
+  if (loading || !token || !user || (user.role !== "teacher" && user.role !== "admin")) return null;
 
   const handleLogout = async () => {
     await logout();

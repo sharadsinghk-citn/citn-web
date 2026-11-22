@@ -27,7 +27,10 @@ export function middleware(req: NextRequest) {
       process.env.JWT_SECRET!
     );
 
-    if (decoded.role !== matched.role) {
+    if (
+      decoded.role !== matched.role &&
+      !(matched.role === "teacher" && decoded.role === "admin")
+    ) {
       return NextResponse.redirect(new URL("/", req.url));
     }
 

@@ -19,6 +19,7 @@ import {
   Lock,
   User,
   Award,
+  ClipboardCheck,
   Images,
 } from "lucide-react";
 const menuItems = [
@@ -45,7 +46,13 @@ const menuItems = [
       { title: "All Students", href: "/admin/students" },
       { title: "Add Student", href: "/admin/students/add" },
       { title: "Assign Course", href: "/admin/students/assign-course" },
+      { title: "Marks Management", href: "/admin/marks" },
     ],
+  },
+  {
+    title: "Marks",
+    href: "/admin/marks",
+    icon: <ClipboardCheck size={20} />,
   },
   {
     title: "Teachers",

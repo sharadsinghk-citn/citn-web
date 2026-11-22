@@ -9,18 +9,21 @@ const upload = multer();
 const router = express.Router();
 
 router.use(auth);
-router.use(roleCheck("teacher" , "admin"));
+router.use(roleCheck("teacher", "admin"));
 
-router.get("/profile", roleCheck("teacher"), teacher.getTeacherProfile);
+router.get("/profile", roleCheck("teacher", "admin"), teacher.getTeacherProfile);
 
 // assignment upload
 router.post("/assignments/course/:courseId", upload.single("file"), teacher.uploadAssignment);
 
 // attendance
 router.post("/attendance/student/:studentId/course/:courseId", teacher.markAttendance);
+router.put("/attendance/:attendanceId", teacher.editAttendance);
 
 // marks
 router.post("/marks/student/:studentId/course/:courseId/exam/:examId", teacher.upsertMarks);
+router.put("/marks/student/:studentId/course/:courseId/exam/:examId", teacher.upsertMarks);
+router.delete("/marks/:marksId", teacher.deleteMarks);
 
 router.get(
   "/marks/student/:studentId/course/:courseId/exam/:examId",
@@ -47,19 +50,19 @@ router.get("/resources/course/:courseId", teacher.getCourseResources);
 router.get("/courses", teacher.getAssignedCourses);
 router.get("/mycourse/students", teacher.getEnrolledStudentsForMyCourse);
 
-router.get("/my/courses", roleCheck("teacher"), teacher.getAssignedCourses);
-router.get("/my/resources", roleCheck("teacher"), teacher.getMyCourseResources);
-router.get("/my/assignments/:courseId", roleCheck("teacher"), teacher.getMyCourseAssignments);
+router.get("/my/courses", roleCheck("teacher", "admin"), teacher.getAssignedCourses);
+router.get("/my/resources", roleCheck("teacher", "admin"), teacher.getMyCourseResources);
+router.get("/my/assignments/:courseId", roleCheck("teacher", "admin"), teacher.getMyCourseAssignments);
 
-router.post("/upload/resource/:courseId", roleCheck("teacher"), upload.single("file"), teacher.uploadCourseResource);
-router.post("/upload/assignment/:courseId", roleCheck("teacher"), upload.single("file"), teacher.uploadAssignment);
+router.post("/upload/resource/:courseId", roleCheck("teacher", "admin"), upload.single("file"), teacher.uploadCourseResource);
+router.post("/upload/assignment/:courseId", roleCheck("teacher", "admin"), upload.single("file"), teacher.uploadAssignment);
 
-router.put("/resource/update", roleCheck("teacher"), teacher.updateCourseResource);
+router.put("/resource/update", roleCheck("teacher", "admin"), teacher.updateCourseResource);
 router.delete(
   "/resource/delete/:courseId/:resourceId",
-  roleCheck("teacher"),
+  roleCheck("teacher", "admin"),
   teacher.deleteCourseResource
 );
-router.delete("/assignment/delete", roleCheck("teacher"), teacher.deleteCourseAssignment);
+router.delete("/assignment/delete", roleCheck("teacher", "admin"), teacher.deleteCourseAssignment);
 
 module.exports = router;

@@ -3,7 +3,11 @@ import { cookies } from "next/headers";
 import { gzipJson } from "@/lib/gzipJson";
 
 const BACKEND_URL =
-  process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
+  process.env.NEXT_PUBLIC_BACKEND_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.NEXT_PUBLIC_URL ||
+  process.env.BACKEND_URL ||
+  "http://localhost:5000";
 
 /* =========================
    AUTH HEADER HELPER
@@ -52,19 +56,21 @@ async function handler(
     };
 
     // Body handling
-    if (method !== "GET" && method !== "DELETE") {
+    if (method !== "GET") {
       const contentType = request.headers.get("content-type");
 
       if (contentType?.includes("multipart/form-data")) {
         // ✅ File upload
         options.body = await request.formData();
       } else {
-        // ✅ JSON
-        options.headers = {
-          ...headers,
-          "Content-Type": "application/json",
-        };
-        options.body = JSON.stringify(await request.json());
+        const rawBody = await request.text();
+        if (rawBody) {
+          options.headers = {
+            ...headers,
+            "Content-Type": "application/json",
+          };
+          options.body = rawBody;
+        }
       }
     }
 
