@@ -1,65 +1,115 @@
 "use client";
 
-import { useState } from "react";
-import { Database, Users, BookOpen, FileText, Settings } from "lucide-react";
+import {
+  Database,
+  Users,
+  BookOpen,
+  FileText,
+  Settings,
+  Calendar,
+  Briefcase,
+  CreditCard,
+  Clock,
+  Tag,
+} from "lucide-react";
 import Link from "next/link";
 
 const masterTables = [
   {
+    name: "Master Exam",
+    tableName: "MasterExam",
+    description: "Exam types, theory, practical, viva & max marks",
+    icon: <FileText size={20} />,
+    href: "/admin/tables/MasterExam",
+    color: "orange",
+  },
+  {
+    name: "Master Course",
+    tableName: "MasterCourse",
+    description: "Courses, fees, duration & web visibility",
+    icon: <BookOpen size={20} />,
+    href: "/admin/tables/MasterCourse",
+    color: "purple",
+  },
+  {
+    name: "Master Grade",
+    tableName: "MasterGrade",
+    description: "Grading thresholds & grade definitions",
+    icon: <Settings size={20} />,
+    href: "/admin/tables/MasterGrade",
+    color: "red",
+  },
+  {
     name: "Employee Types",
-    count: 3,
+    tableName: "MasterEmployeeType",
+    description: "Employee category definitions",
     icon: <Users size={20} />,
-    href: "/admin/master/employee-types",
+    href: "/admin/tables/MasterEmployeeType",
     color: "blue",
   },
   {
     name: "Post Types",
-    count: 5,
-    icon: <Users size={20} />,
-    href: "/admin/master/post-types",
+    tableName: "MasterPostType",
+    description: "Staff & faculty post classifications",
+    icon: <Briefcase size={20} />,
+    href: "/admin/tables/MasterPostType",
     color: "green",
-  },
-  {
-    name: "Master Course",
-    count: 12,
-    icon: <BookOpen size={20} />,
-    href: "/admin/courses",
-    color: "purple",
-  },
-  {
-    name: "Master Exam",
-    count: 8,
-    icon: <FileText size={20} />,
-    href: "/admin/master/exams",
-    color: "orange",
-  },
-  {
-    name: "Master Grade",
-    count: 5,
-    icon: <Settings size={20} />,
-    href: "/admin/master/grades",
-    color: "red",
-  },
-  {
-    name: "Master User Type",
-    count: 3,
-    icon: <Users size={20} />,
-    href: "/admin/master/user-types",
-    color: "blue",
   },
   {
     name: "Designations",
-    count: 7,
+    tableName: "MasterDesignation",
+    description: "Employee designations & roles",
     icon: <Users size={20} />,
-    href: "/admin/master/designations",
+    href: "/admin/tables/MasterDesignation",
     color: "green",
   },
   {
+    name: "Master User Type",
+    tableName: "MasterUserType",
+    description: "System user access roles",
+    icon: <Users size={20} />,
+    href: "/admin/tables/MasterUserType",
+    color: "blue",
+  },
+  {
     name: "Holidays",
-    count: 15,
-    icon: <Database size={20} />,
-    href: "/admin/master/holidays",
+    tableName: "MasterHoliday",
+    description: "Academic & institutional holidays",
+    icon: <Calendar size={20} />,
+    href: "/admin/tables/MasterHoliday",
     color: "purple",
+  },
+  {
+    name: "Installment Options",
+    tableName: "MasterInstallmentOption",
+    description: "Fee installment plans",
+    icon: <CreditCard size={20} />,
+    href: "/admin/tables/MasterInstallmentOption",
+    color: "orange",
+  },
+  {
+    name: "Leave Types",
+    tableName: "MasterLeaveType",
+    description: "Leave categories",
+    icon: <Calendar size={20} />,
+    href: "/admin/tables/MasterLeaveType",
+    color: "red",
+  },
+  {
+    name: "Time Table",
+    tableName: "MasterTimeTable",
+    description: "Batch & class timing slots",
+    icon: <Clock size={20} />,
+    href: "/admin/tables/MasterTimeTable",
+    color: "blue",
+  },
+  {
+    name: "Student Initial Codes",
+    tableName: "StudentInitialCode",
+    description: "Enrollment number prefixes",
+    icon: <Tag size={20} />,
+    href: "/admin/tables/StudentInitialCode",
+    color: "green",
   },
 ];
 
@@ -73,19 +123,23 @@ export default function MasterTablesPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {masterTables.map((table) => (
-          <div
-            key={table.name}
-            className="bg-white rounded-xl border p-5 hover:shadow-sm transition-shadow cursor-pointer"
-            onClick={() => (window.location.href = table.href)}
+          <Link
+            key={table.tableName}
+            href={table.href}
+            className="bg-white rounded-xl border p-5 hover:shadow-sm hover:border-blue-300 transition-all block"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm text-gray-500">{table.name}</p>
-                <p className="text-2xl font-bold mt-2">{table.count}</p>
-                <p className="text-xs text-gray-400 mt-1">records</p>
+                <p className="font-semibold text-gray-900">{table.name}</p>
+                <p className="text-xs font-mono text-gray-400 mt-0.5">
+                  {table.tableName}
+                </p>
+                <p className="text-xs text-gray-500 mt-2">
+                  {table.description}
+                </p>
               </div>
               <div
-                className={`p-3 rounded-lg ${
+                className={`p-3 rounded-lg shrink-0 ${
                   table.color === "blue"
                     ? "bg-blue-50 text-blue-700"
                     : table.color === "green"
@@ -100,7 +154,7 @@ export default function MasterTablesPage() {
                 {table.icon}
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
 
@@ -115,9 +169,9 @@ export default function MasterTablesPage() {
               </p>
             </div>
             <Link href="/admin/tables">
-            <button className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
-              Open Updation Console
-            </button>
+              <button className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
+                Open Updation Console
+              </button>
             </Link>
           </div>
           <div className="flex items-center justify-between p-3 border rounded-lg">
@@ -128,9 +182,9 @@ export default function MasterTablesPage() {
               </p>
             </div>
             <Link href="/admin/tables">
-            <button className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
-              View Schema
-            </button>
+              <button className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
+                View Schema
+              </button>
             </Link>
           </div>
         </div>
