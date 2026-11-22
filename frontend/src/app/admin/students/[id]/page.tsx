@@ -24,6 +24,7 @@ import {
   AlertCircle,
   XCircle,
   Plus,
+  MessageSquareShare,
 } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -126,7 +127,7 @@ interface Document {
   uploadedAt: string;
 }
 
-type TabType = "overview" | "fees" | "attendance" | "marks" | "courses" | "documents";
+type TabType = "overview" | "fees" | "attendance" | "marks" | "courses" | "documents" | "communications";
 
 export default function ViewStudentPage() {
   const router = useRouter();
@@ -158,6 +159,46 @@ const reportRef = useRef<HTMLDivElement | null>(null);
   
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<TabType>("overview");
+  const [commHistory, setCommHistory] = useState<{
+    queueJobs: any[];
+    deliveryLogs: any[];
+    preferences: any[];
+  }>({ queueJobs: [], deliveryLogs: [], preferences: [] });
+  const [loadingComm, setLoadingComm] = useState(false);
+
+  const loadCommunicationsHistory = useCallback(async () => {
+    if (!studentId) return;
+    setLoadingComm(true);
+    try {
+      const token =
+        typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      const res = await fetch(
+        `/api/admin/communication/history/student/${studentId}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: "no-store",
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setCommHistory({
+          queueJobs: data.records || [],
+          deliveryLogs: [],
+          preferences: data.preferences || [],
+        });
+      }
+    } catch {
+      // non-fatal
+    } finally {
+      setLoadingComm(false);
+    }
+  }, [studentId]);
+
+  useEffect(() => {
+    if (activeTab === "communications") {
+      loadCommunicationsHistory();
+    }
+  }, [activeTab, loadCommunicationsHistory]);
 
   // Fetch student data with better error handling
   const fetchStudentData = useCallback(async () => {
@@ -814,6 +855,7 @@ Full Report
                   { id: "attendance", label: "Attendance", icon: Calendar },
                   { id: "marks", label: "Marks", icon: Award },
                   { id: "documents", label: "Documents", icon: FileText },
+                  { id: "communications", label: "Communications", icon: MessageSquareShare },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -1257,6 +1299,97 @@ Full Report
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Communications History Tab */}
+              {activeTab === "communications" && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900">
+                        Student &amp; Guardian Communication Audit Trail
+                      </h3>
+                      <p className="text-xs text-gray-500">
+                        Complete WhatsApp &amp; SMS history, registration welcome alerts, fee reminders, and channel consent status
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={loadCommunicationsHistory}
+                        className="px-3 py-1.5 text-xs border rounded-lg hover:bg-gray-50"
+                      >
+                        Refresh Logs
+                      </button>
+                      <Link
+                        href="/admin/communications?tab=individual"
+                        className="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                      >
+                        Send Message
+                      </Link>
+                    </div>
+                  </div>
+
+                  {loadingComm ? (
+                    <div className="py-8 text-center">
+                      <Loader2 className="h-6 w-6 animate-spin mx-auto text-blue-600" />
+                    </div>
+                  ) : commHistory.queueJobs.length === 0 ? (
+                    <EmptyState
+                      icon={MessageSquareShare}
+                      title="No Messages Sent Yet"
+                      description="Messages dispatched to this student or their guardian will appear here with channel and delivery status."
+                    />
+                  ) : (
+                    <div className="overflow-x-auto border rounded-lg">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-gray-50 text-gray-600 uppercase">
+                          <tr>
+                            <th className="px-3 py-2.5">Date</th>
+                            <th className="px-3 py-2.5">Recipient</th>
+                            <th className="px-3 py-2.5">Channel</th>
+                            <th className="px-3 py-2.5">Category</th>
+                            <th className="px-3 py-2.5">Status</th>
+                            <th className="px-3 py-2.5">Message</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {commHistory.queueJobs.map((job: any) => (
+                            <tr key={job.Id} className="hover:bg-gray-50">
+                              <td className="px-3 py-2.5 whitespace-nowrap text-gray-500">
+                                {formatDate(job.SentAt || job.CreatedAt)}
+                              </td>
+                              <td className="px-3 py-2.5 font-medium text-gray-900">
+                                {job.RecipientType} ({job.RecipientPhone})
+                              </td>
+                              <td className="px-3 py-2.5 font-semibold">
+                                {job.Channel}
+                              </td>
+                              <td className="px-3 py-2.5 text-gray-600">
+                                {job.CampaignName || job.PurposeCategory || "DIRECT"}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                    job.Status === "ACCEPTED" || job.Status === "DELIVERED"
+                                      ? "bg-green-100 text-green-800"
+                                      : job.Status === "FAILED"
+                                      ? "bg-red-100 text-red-700"
+                                      : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {job.Status}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2.5 max-w-md truncate text-gray-600">
+                                {job.MessageBody}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </div>
