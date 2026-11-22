@@ -23,6 +23,7 @@ import {
   FileDown,
   AlertCircle,
   XCircle,
+  Plus,
 } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -360,6 +361,24 @@ const reportRef = useRef<HTMLDivElement | null>(null);
 
 
   
+
+  // Handle delete student
+  const handleDeleteMark = async (marksId: number) => {
+    if (!confirm("Delete this exam marks record?")) return;
+    try {
+      const res = await fetch(`/api/admin/marks/${marksId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.message || "Failed to delete marks");
+      }
+      toast.success("Marks deleted successfully");
+      setMarks((prev) => prev.filter((m) => m.MarksId !== marksId));
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete marks");
+    }
+  };
 
   // Handle delete student
   const handleDelete = async () => {
@@ -758,12 +777,22 @@ Full Report
                 </div>
                 <span className="text-sm text-gray-400">→</span>
               </button>
+              <Link
+                href={`/admin/marks?studentId=${studentId}`}
+                className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
+              >
+                <div className="flex items-center gap-2">
+                  <Award className="h-4 w-4 text-purple-600" />
+                  <span>Upload / Update Marks</span>
+                </div>
+                <span className="text-sm text-gray-400">→</span>
+              </Link>
               <button
                 onClick={() => setActiveTab("marks")}
                 className="w-full flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
               >
                 <div className="flex items-center gap-2">
-                  <Award className="h-4 w-4 text-purple-600" />
+                  <Eye className="h-4 w-4 text-indigo-600" />
                   <span>View Marks</span>
                 </div>
                 <span className="text-sm text-gray-400">→</span>
@@ -1080,20 +1109,25 @@ Full Report
               {/* Marks Tab */}
               {activeTab === "marks" && (
                 <div>
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900">Academic Performance</h3>
                       <p className="text-sm text-gray-500">
-                        Average: {calculateAveragePercentage()}%
+                        Average: {calculateAveragePercentage()}% •{" "}
+                        {loading.marks ? (
+                          <Loader2 className="inline h-3.5 w-3.5 animate-spin text-gray-400" />
+                        ) : (
+                          `${marks.length} exam${marks.length !== 1 ? "s" : ""}`
+                        )}
                       </p>
                     </div>
-                    {loading.marks ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
-                    ) : (
-                      <span className="text-sm text-gray-500">
-                        {marks.length} exam{marks.length !== 1 ? "s" : ""}
-                      </span>
-                    )}
+                    <Link
+                      href={`/admin/marks?studentId=${studentId}`}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Upload / Update Marks
+                    </Link>
                   </div>
                   
                   {loading.marks ? (
@@ -1106,6 +1140,15 @@ Full Report
                       icon={Award}
                       title="No Marks Records"
                       description="No marks records found for this student"
+                      action={
+                        <Link
+                          href={`/admin/marks?studentId=${studentId}`}
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Upload Marks
+                        </Link>
+                      }
                     />
                   ) : (
                     <div className="space-y-4">
@@ -1116,11 +1159,29 @@ Full Report
                               <h4 className="font-semibold text-gray-900">{mark.ExamName || `Exam #${mark.ExamId}`}</h4>
                               <p className="text-sm text-gray-600">{mark.CourseName || `Course #${mark.CourseId}`}</p>
                             </div>
-                            <div className="text-right">
-                              <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
-                                {mark.Grade || "—"}
-                              </span>
-                              <p className="text-sm text-gray-600 mt-1">{mark.Percentage || "0"}%</p>
+                            <div className="flex items-start gap-3">
+                              <div className="text-right">
+                                <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
+                                  {mark.Grade || "—"}
+                                </span>
+                                <p className="text-sm text-gray-600 mt-1">{mark.Percentage || "0"}%</p>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Link
+                                  href={`/admin/marks?studentId=${studentId}&courseId=${mark.CourseId}&examId=${mark.ExamId}`}
+                                  title="Edit Marks"
+                                  className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Link>
+                                <button
+                                  onClick={() => handleDeleteMark(mark.MarksId)}
+                                  title="Delete Marks"
+                                  className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
                             </div>
                           </div>
                           

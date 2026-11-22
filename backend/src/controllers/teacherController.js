@@ -72,17 +72,28 @@ exports.getExamsByCourse = async (req, res) => {
 exports.getTeacherProfile = async (req, res) => {
   try {
     const pool = await connectDB();
-    const teacherId = req.user.EmployeeId; // JWT se aayegi
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId; // JWT se aayegi
 
-    const result = await pool.request()
-      .input("id", teacherId)
-      .query("SELECT * FROM dbo.EmployeeRegistration WHERE EmployeeId = @id");
+    if (teacherId) {
+      const result = await pool.request()
+        .input("id", teacherId)
+        .query("SELECT * FROM dbo.EmployeeRegistration WHERE EmployeeId = @id");
 
-    if (!result.recordset.length) {
-      return res.status(404).json({ message: "Teacher not found" });
+      if (result.recordset.length) {
+        return res.json(result.recordset[0]);
+      }
     }
 
-    res.json(result.recordset[0]);
+    if (isAdmin) {
+      return res.json({
+        EmployeeId: req.user?.EmployeeId || null,
+        EmployeeName: req.user?.UserName || "Admin",
+        Role: "admin",
+      });
+    }
+
+    return res.status(404).json({ message: "Teacher not found" });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -171,27 +182,63 @@ exports.upsertMarks = async (req, res) => {
     assignment = Number(assignment) || 0;
     viva = Number(viva) || 0;
 
-    const teacherId = req.user.EmployeeId;
-
-    const pool = await connectDB();
-
-    /* ================= FETCH TEACHER ================= */
-
-    const teacherRes = await pool.request()
-      .input("eid", teacherId)
-      .query(`
-        SELECT EmployeeName
-        FROM dbo.EmployeeRegistration
-        WHERE EmployeeId = @eid
-      `);
-
-    if (!teacherRes.recordset.length) {
-      return res.status(404).json({
-        message: "Teacher not found"
+    if (theory < 0 || practical < 0 || assignment < 0 || viva < 0) {
+      return res.status(400).json({
+        message: "Marks cannot be negative",
       });
     }
 
-    const checkedBy = teacherRes.recordset[0].EmployeeName;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId || null;
+    const actorId = teacherId || req.user?.UserId || 1;
+
+    const pool = await connectDB();
+
+    /* ================= FETCH CHECKED BY (TEACHER OR ADMIN) ================= */
+
+    let checkedBy = null;
+
+    if (teacherId) {
+      const teacherRes = await pool.request()
+        .input("eid", teacherId)
+        .query(`
+          SELECT EmployeeName
+          FROM dbo.EmployeeRegistration
+          WHERE EmployeeId = @eid
+        `);
+
+      if (teacherRes.recordset.length) {
+        checkedBy = teacherRes.recordset[0].EmployeeName;
+      }
+    }
+
+    if (!checkedBy) {
+      if (isAdmin) {
+        checkedBy = req.user?.UserName || "Admin";
+      } else {
+        return res.status(404).json({
+          message: "Teacher not found"
+        });
+      }
+    }
+
+    // For teachers (non-admin), verify course assignment if FacultyCourseMap exists
+    if (!isAdmin && teacherId) {
+      const assignedCheck = await pool.request()
+        .input("tid", teacherId)
+        .input("cid", courseId)
+        .query(`
+          SELECT 1
+          FROM dbo.FacultyCourseMap
+          WHERE EmployeeId = @tid AND CourseId = @cid AND Active = 1
+        `);
+
+      if (!assignedCheck.recordset.length) {
+        return res.status(403).json({
+          message: "You do not have this course assigned"
+        });
+      }
+    }
 
     /* ================= FETCH MASTER EXAM (NO ACTIVE FILTER) ================= */
 
@@ -311,7 +358,7 @@ exports.upsertMarks = async (req, res) => {
 
       // Meta
       .input("CheckedBy", checkedBy)
-      .input("TeacherId", teacherId)
+      .input("TeacherId", actorId)
 
       .query(`
 
@@ -448,11 +495,64 @@ exports.upsertMarks = async (req, res) => {
   }
 };
 
-// ================= GET ALL MARKS (TEACHER) =================
+// ================= GET ALL MARKS (TEACHER / ADMIN) =================
 exports.getAllMarks = async (req, res) => {
   try {
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
     const pool = await connectDB();
+
+    if (isAdmin) {
+      const result = await pool.request().query(`
+        SELECT
+          smd.MarksId,
+          smd.StudentId,
+          smd.CourseId,
+          smd.ExamId,
+
+          CONCAT(s.StudentFirstName,' ',ISNULL(s.StudentLastName,'')) AS StudentName,
+          s.RegistrationNumber,
+          mc.CourseName,
+          me.ExamName,
+
+          smd.TheoryObtainMarks,
+          smd.PracticaObtainMarks,
+          smd.AssignmentObtainMarks,
+          smd.VivaObtainMarks,
+
+          ISNULL(smd.TheoryMaxMarks, me.TheoryMaxMarks) AS TheoryMaxMarks,
+          ISNULL(smd.PracticalMaxMarks, me.PracticalMaxMarks) AS PracticalMaxMarks,
+          ISNULL(smd.AssignmentMaxMarks, me.AssignmentMaxMarks) AS AssignmentMaxMarks,
+          ISNULL(smd.VivaMaxMarks, me.VivaMaxMarks) AS VivaMaxMarks,
+          ISNULL(
+            smd.MaximumMarks,
+            ISNULL(me.TheoryMaxMarks, 0) +
+            ISNULL(me.PracticalMaxMarks, 0) +
+            ISNULL(me.AssignmentMaxMarks, 0) +
+            ISNULL(me.VivaMaxMarks, 0)
+          ) AS MaximumMarks,
+
+          TRY_CAST(smd.Percentage AS FLOAT) AS Percentage,
+          smd.Grade,
+          smd.ExamDate,
+          smd.CheckedBy
+
+        FROM dbo.StudentMarksDetail smd
+
+        JOIN dbo.StudentRegistration s 
+          ON s.StudentId = smd.StudentId
+
+        JOIN dbo.MasterCourse mc 
+          ON mc.CourseId = smd.CourseId
+
+        JOIN dbo.MasterExam me 
+          ON me.ExamId = smd.ExamId
+
+        ORDER BY smd.ExamDate DESC, smd.MarksId DESC
+      `);
+
+      return res.json(result.recordset);
+    }
 
     const result = await pool.request()
       .input("tid", teacherId)
@@ -463,7 +563,8 @@ exports.getAllMarks = async (req, res) => {
           smd.CourseId,
           smd.ExamId,
 
-          CONCAT(s.StudentFirstName,' ',s.StudentLastName) AS StudentName,
+          CONCAT(s.StudentFirstName,' ',ISNULL(s.StudentLastName,'')) AS StudentName,
+          s.RegistrationNumber,
           mc.CourseName,
           me.ExamName,
 
@@ -471,6 +572,18 @@ exports.getAllMarks = async (req, res) => {
           smd.PracticaObtainMarks,
           smd.AssignmentObtainMarks,
           smd.VivaObtainMarks,
+
+          ISNULL(smd.TheoryMaxMarks, me.TheoryMaxMarks) AS TheoryMaxMarks,
+          ISNULL(smd.PracticalMaxMarks, me.PracticalMaxMarks) AS PracticalMaxMarks,
+          ISNULL(smd.AssignmentMaxMarks, me.AssignmentMaxMarks) AS AssignmentMaxMarks,
+          ISNULL(smd.VivaMaxMarks, me.VivaMaxMarks) AS VivaMaxMarks,
+          ISNULL(
+            smd.MaximumMarks,
+            ISNULL(me.TheoryMaxMarks, 0) +
+            ISNULL(me.PracticalMaxMarks, 0) +
+            ISNULL(me.AssignmentMaxMarks, 0) +
+            ISNULL(me.VivaMaxMarks, 0)
+          ) AS MaximumMarks,
 
           TRY_CAST(smd.Percentage AS FLOAT) AS Percentage,
           smd.Grade,
@@ -493,7 +606,7 @@ exports.getAllMarks = async (req, res) => {
 
         WHERE fcm.EmployeeId = @tid
 
-        ORDER BY smd.ExamDate DESC
+        ORDER BY smd.ExamDate DESC, smd.MarksId DESC
       `);
 
     res.json(result.recordset);
@@ -509,7 +622,58 @@ exports.getAllMarks = async (req, res) => {
 };
 
 
-// Fetch existing marks (Teacher)
+// Delete marks entry (Admin or assigned Teacher)
+exports.deleteMarks = async (req, res) => {
+  try {
+    const { marksId } = req.params;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
+    const pool = await connectDB();
+
+    const markRes = await pool.request()
+      .input("id", marksId)
+      .query(`
+        SELECT MarksId, CourseId
+        FROM dbo.StudentMarksDetail
+        WHERE MarksId = @id
+      `);
+
+    if (!markRes.recordset.length) {
+      return res.status(404).json({ message: "Marks record not found" });
+    }
+
+    if (!isAdmin) {
+      const courseId = markRes.recordset[0].CourseId;
+      const allowed = await pool.request()
+        .input("tid", teacherId)
+        .input("cid", courseId)
+        .query(`
+          SELECT 1
+          FROM dbo.FacultyCourseMap
+          WHERE EmployeeId = @tid AND CourseId = @cid AND Active = 1
+        `);
+
+      if (!allowed.recordset.length) {
+        return res.status(403).json({ message: "Course not assigned to you" });
+      }
+    }
+
+    await pool.request()
+      .input("id", marksId)
+      .query(`
+        DELETE FROM dbo.StudentMarksDetail
+        WHERE MarksId = @id
+      `);
+
+    res.json({ success: true, message: "Marks deleted successfully" });
+  } catch (err) {
+    console.error("Delete Marks Error:", err);
+    res.status(500).json({ message: "Failed to delete marks", error: err.message });
+  }
+};
+
+
+// Fetch existing marks (Teacher / Admin)
 exports.getStudentMarks = async (req, res) => {
   try {
     const { studentId, courseId, examId } = req.params;
@@ -521,12 +685,15 @@ exports.getStudentMarks = async (req, res) => {
       .input("ExamId", examId)
       .query(`
         SELECT TOP 1
+          MarksId,
           TheoryObtainMarks,
           PracticaObtainMarks,
           AssignmentObtainMarks,
           VivaObtainMarks,
           Percentage,
-          Grade
+          Grade,
+          CheckedBy,
+          ExamDate
         FROM dbo.StudentMarksDetail
         WHERE
           StudentId = @StudentId
@@ -576,7 +743,24 @@ exports.editAttendance = async (req, res) => {
 exports.getEnrolledStudentsForMyCourse = async (req, res) => {
   try {
     const pool = await connectDB();
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
+
+    if (isAdmin) {
+      const result = await pool.request().query(`
+        SELECT DISTINCT
+          s.StudentId,
+          s.StudentFirstName,
+          s.StudentLastName,
+          s.RegistrationNumber,
+          s.Active
+        FROM dbo.StudentRegistration s
+        WHERE s.Active = 1
+        ORDER BY s.StudentId DESC;
+      `);
+
+      return res.json({ count: result.recordset.length, students: result.recordset });
+    }
 
     const result = await pool.request()
       .input("tid", teacherId)
@@ -594,11 +778,23 @@ exports.getEnrolledStudentsForMyCourse = async (req, res) => {
   }
 };
 
-// Fetch teacher assigned courses
+// Fetch teacher assigned courses (or all active courses for admin)
 exports.getAssignedCourses = async (req, res) => {
   try {
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
     const pool = await connectDB();
+
+    if (isAdmin) {
+      const result = await pool.request().query(`
+        SELECT mc.CourseId, mc.CourseName
+        FROM dbo.MasterCourse mc
+        WHERE mc.Active = 1
+        ORDER BY mc.CourseName
+      `);
+
+      return res.json({ count: result.recordset.length, courses: result.recordset });
+    }
 
     const result = await pool.request()
       .input("id", teacherId)
@@ -617,11 +813,24 @@ exports.getAssignedCourses = async (req, res) => {
   }
 };
 
-// Teacher ke enrolled courses ke resources
+// Teacher ke enrolled courses ke resources (or all for admin)
 exports.getMyCourseResources = async (req, res) => {
   try {
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
     const pool = await connectDB();
+
+    if (isAdmin) {
+      const result = await pool.request().query(`
+        SELECT cr.ResourceId, cr.CourseId, cr.ResourceFile, cr.UploadedOn, mc.CourseName
+        FROM dbo.CourseResources cr
+        JOIN dbo.MasterCourse mc ON mc.CourseId = cr.CourseId
+        WHERE cr.Active = 1
+        ORDER BY cr.UploadedOn DESC
+      `);
+
+      return res.json({ count: result.recordset.length, resources: result.recordset });
+    }
 
     const result = await pool.request()
       .input("tid", teacherId)
@@ -642,11 +851,24 @@ exports.getMyCourseResources = async (req, res) => {
   }
 };
 
-// Teacher ke enrolled courses ke assignments
+// Teacher ke enrolled courses ke assignments (or all for admin)
 exports.getMyCourseAssignments = async (req, res) => {
   try {
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
     const pool = await connectDB();
+
+    if (isAdmin) {
+      const result = await pool.request().query(`
+        SELECT ca.AssignmentId, ca.CourseId, ca.AssignmentFile, ca.UploadedOn, mc.CourseName
+        FROM dbo.CourseAssignments ca
+        JOIN dbo.MasterCourse mc ON mc.CourseId = ca.CourseId
+        WHERE ca.Active = 1
+        ORDER BY ca.UploadedOn DESC
+      `);
+
+      return res.json({ count: result.recordset.length, assignments: result.recordset });
+    }
 
     const result = await pool.request()
       .input("tid", teacherId)
@@ -667,23 +889,26 @@ exports.getMyCourseAssignments = async (req, res) => {
   }
 };
 
-// Upload resource for my course (Teacher only)
+// Upload resource for course (Teacher or Admin)
 exports.uploadCourseResource = async (req, res) => {
   try {
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
     const { courseId } = req.params;
     if (!req.file) return res.status(400).json({ message: "No resource file uploaded" });
 
     const pool = await connectDB();
 
-    // check if teacher has this course assigned
-    const allowed = await pool.request()
-      .input("tid", teacherId)
-      .input("cid", courseId)
-      .query("SELECT 1 FROM dbo.FacultyCourseMap WHERE EmployeeId=@tid AND CourseId=@cid AND Active=1");
+    // check if teacher has this course assigned (admin bypasses)
+    if (!isAdmin) {
+      const allowed = await pool.request()
+        .input("tid", teacherId)
+        .input("cid", courseId)
+        .query("SELECT 1 FROM dbo.FacultyCourseMap WHERE EmployeeId=@tid AND CourseId=@cid AND Active=1");
 
-    if (!allowed.recordset.length) {
-      return res.status(403).json({ message: "You do not have this course assigned" });
+      if (!allowed.recordset.length) {
+        return res.status(403).json({ message: "You do not have this course assigned" });
+      }
     }
 
     const fileName = `resource_${courseId}_${Date.now()}${path.extname(req.file.originalname)}`;
@@ -700,22 +925,25 @@ exports.uploadCourseResource = async (req, res) => {
   }
 };
 
-// Upload assignment for my course (Teacher only)
+// Upload assignment for course (Teacher or Admin)
 exports.uploadAssignment = async (req, res) => {
   try {
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
     const { courseId } = req.params;
     if (!req.file) return res.status(400).json({ message: "No assignment file uploaded" });
 
     const pool = await connectDB();
 
-    const allowed = await pool.request()
-      .input("tid", teacherId)
-      .input("cid", courseId)
-      .query("SELECT 1 FROM dbo.FacultyCourseMap WHERE EmployeeId=@tid AND CourseId=@cid AND Active=1");
+    if (!isAdmin) {
+      const allowed = await pool.request()
+        .input("tid", teacherId)
+        .input("cid", courseId)
+        .query("SELECT 1 FROM dbo.FacultyCourseMap WHERE EmployeeId=@tid AND CourseId=@cid AND Active=1");
 
-    if (!allowed.recordset.length) {
-      return res.status(403).json({ message: "You do not have this course assigned" });
+      if (!allowed.recordset.length) {
+        return res.status(403).json({ message: "You do not have this course assigned" });
+      }
     }
 
     const fileName = `assignment_${courseId}_${Date.now()}${path.extname(req.file.originalname)}`;
@@ -732,20 +960,23 @@ exports.uploadAssignment = async (req, res) => {
   }
 };
 
-// Update/Delete resource or assignment for my course
+// Update/Delete resource or assignment for course
 exports.updateCourseResource = async (req, res) => {
   try {
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
     const { resourceId, courseId } = req.body;
     const pool = await connectDB();
 
-    const allowed = await pool.request()
-      .input("tid", teacherId)
-      .input("cid", courseId)
-      .query("SELECT 1 FROM dbo.FacultyCourseMap WHERE EmployeeId=@tid AND CourseId=@cid AND Active=1");
+    if (!isAdmin) {
+      const allowed = await pool.request()
+        .input("tid", teacherId)
+        .input("cid", courseId)
+        .query("SELECT 1 FROM dbo.FacultyCourseMap WHERE EmployeeId=@tid AND CourseId=@cid AND Active=1");
 
-    if (!allowed.recordset.length) {
-      return res.status(403).json({ message: "Course not assigned to you" });
+      if (!allowed.recordset.length) {
+        return res.status(403).json({ message: "Course not assigned to you" });
+      }
     }
 
     await pool.request()
@@ -757,10 +988,13 @@ exports.updateCourseResource = async (req, res) => {
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
-};exports.deleteCourseResource = async (req, res) => {
+};
+
+exports.deleteCourseResource = async (req, res) => {
   try {
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
     const teacherId = req.user?.EmployeeId;
-    if (!teacherId) {
+    if (!isAdmin && !teacherId) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
@@ -768,19 +1002,21 @@ exports.updateCourseResource = async (req, res) => {
     const pool = await connectDB();
 
     /* 1️⃣ Check teacher-course mapping */
-    const allowed = await pool.request()
-      .input("tid", teacherId)
-      .input("cid", courseId)
-      .query(`
-        SELECT 1 
-        FROM dbo.FacultyCourseMap 
-        WHERE EmployeeId=@tid 
-          AND CourseId=@cid 
-          AND Active=1
-      `);
+    if (!isAdmin) {
+      const allowed = await pool.request()
+        .input("tid", teacherId)
+        .input("cid", courseId)
+        .query(`
+          SELECT 1 
+          FROM dbo.FacultyCourseMap 
+          WHERE EmployeeId=@tid 
+            AND CourseId=@cid 
+            AND Active=1
+        `);
 
-    if (!allowed.recordset.length) {
-      return res.status(403).json({ message: "Course not assigned to you" });
+      if (!allowed.recordset.length) {
+        return res.status(403).json({ message: "Course not assigned to you" });
+      }
     }
 
     /* 2️⃣ Get resource file name BEFORE delete */
@@ -824,17 +1060,20 @@ exports.updateCourseResource = async (req, res) => {
 
 exports.deleteCourseAssignment = async (req, res) => {
   try {
-    const teacherId = req.user.EmployeeId;
+    const isAdmin = req.user?.UserTypeId === 1 || req.user?.role === "admin";
+    const teacherId = req.user?.EmployeeId;
     const { assignmentId, courseId } = req.body;
     const pool = await connectDB();
 
-    const allowed = await pool.request()
-      .input("tid", teacherId)
-      .input("cid", courseId)
-      .query("SELECT 1 FROM dbo.FacultyCourseMap WHERE EmployeeId=@tid AND CourseId=@cid AND Active=1");
+    if (!isAdmin) {
+      const allowed = await pool.request()
+        .input("tid", teacherId)
+        .input("cid", courseId)
+        .query("SELECT 1 FROM dbo.FacultyCourseMap WHERE EmployeeId=@tid AND CourseId=@cid AND Active=1");
 
-    if (!allowed.recordset.length) {
-      return res.status(403).json({ message: "Course not assigned to you" });
+      if (!allowed.recordset.length) {
+        return res.status(403).json({ message: "Course not assigned to you" });
+      }
     }
 
     await pool.request()

@@ -4,7 +4,11 @@ import { cookies } from "next/headers";
 import { gzipJson } from "@/lib/gzipJson";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_URL || "http://localhost:5000";
+  process.env.NEXT_PUBLIC_BACKEND_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.NEXT_PUBLIC_URL ||
+  process.env.BACKEND_URL ||
+  "http://localhost:5000";
 
 /* =========================
    TOKEN HELPER (COOKIE ONLY)
@@ -43,19 +47,22 @@ const options: RequestInit = {
 };
 
 
-if (method !== "GET" && method !== "DELETE") {
+if (method !== "GET") {
   const contentType = request.headers.get("content-type");
 
   if (contentType?.includes("multipart/form-data")) {
     // Forward FormData as-is
     options.body = await request.formData();
   } else {
-    options.headers = {
-      ...options.headers,
-      "Content-Type": "application/json",
-    };
+    const rawBody = await request.text();
+    if (rawBody) {
+      options.headers = {
+        ...options.headers,
+        "Content-Type": "application/json",
+      };
 
-    options.body = JSON.stringify(await request.json());
+      options.body = rawBody;
+    }
   }
 }
 

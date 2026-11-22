@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   Banknote,
   Award,
+  ClipboardCheck,
   Images,
   Youtube,
 } from "lucide-react";
@@ -60,7 +61,13 @@ const menuItems = [
       { title: "All Students", href: "/admin/students" },
       { title: "Add Student", href: "/admin/students/add" },
       { title: "Assign Course", href: "/admin/students/assign-course" },
+      { title: "Marks Management", href: "/admin/marks" },
     ],
+  },
+  {
+    title: "Marks",
+    href: "/admin/marks",
+    icon: <ClipboardCheck size={18} />,
   },
   {
     title: "Teachers",
