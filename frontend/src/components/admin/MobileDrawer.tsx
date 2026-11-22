@@ -21,6 +21,7 @@ import {
   Award,
   ClipboardCheck,
   Images,
+  MessageSquareShare,
 } from "lucide-react";
 const menuItems = [
   {
@@ -76,6 +77,22 @@ const menuItems = [
     subItems: [
       { title: "Fee Management", href: "/admin/fees" },
       { title: "Collect Fees", href: "/admin/fees/collect" },
+    ],
+  },
+  {
+    title: "Communications",
+    href: "/admin/communications",
+    icon: <MessageSquareShare size={20} />,
+    subItems: [
+      { title: "Overview & Health", href: "/admin/communications" },
+      { title: "Individual Message", href: "/admin/communications?tab=individual" },
+      { title: "Bulk Messaging", href: "/admin/communications?tab=bulk" },
+      { title: "Fee Reminders", href: "/admin/communications?tab=fee-reminders" },
+      { title: "Festivals & Events", href: "/admin/communications?tab=festivals" },
+      { title: "Live Campaigns", href: "/admin/communications?tab=campaigns" },
+      { title: "Templates", href: "/admin/communications?tab=templates" },
+      { title: "Queue & Logs", href: "/admin/communications?tab=queue" },
+      { title: "Gateway Settings", href: "/admin/communications?tab=settings" },
     ],
   },
   {

@@ -1243,12 +1243,32 @@ exports.removeStudentCourse = async (req, res) => {
 
 exports.addStudent = async (req, res) => {
   try {
+    const mssql = require("mssql");
+    const {
+      enqueueRegistrationNotificationsInTransaction,
+    } = require("../services/communication/notificationEngine");
+    const {
+      checkSqlServerHealth,
+    } = require("../services/communication/connectionHealthManager");
+    const { CONNECTION_STATES } = require("../services/communication/constants");
+
+    // Verify SQL Server availability before registration + notification job creation (Part 4.3)
+    const sqlHealth = await checkSqlServerHealth();
+    if (sqlHealth.status === CONNECTION_STATES.DISCONNECTED || sqlHealth.status === CONNECTION_STATES.AUTHENTICATION_ERROR) {
+      return res.status(503).json({
+        message: "Microsoft SQL Server is currently unavailable. Student registration was safely aborted.",
+        error: sqlHealth.errorMessage,
+      });
+    }
+
     const pool = await connectDB();
 
     const {
       StudentFirstName,
       StudentLastName,
       RegistrationNumber,
+      StudInitialCodeId,
+      EmailId,
       Dob,
       DateOfJoining,
       Gender,
@@ -1269,11 +1289,11 @@ exports.addStudent = async (req, res) => {
       QualificationYear,
       Percentage,
       RegistratoinFee,
-      ProfileImage,
-      DocumentImage,
       ReferenceBy,
       Status,
-      courseId
+      courseId,
+      courseIds,
+      notificationPreferences
     } = req.body;
 
     if (!StudentFirstName || !RegistrationNumber || !Dob) {
@@ -1328,158 +1348,224 @@ exports.addStudent = async (req, res) => {
       documentPath = `~/images/UserDocumentImages/${fileName}`;
     }
 
-    // Insert Student
-    const insertResult = await pool.request()
-      .input("StudentFirstName", StudentFirstName)
-      .input("StudentLastName", StudentLastName || null)
-      .input("RegistrationNumber", registrationNumber)
-      .input("Gender", Gender || null)
-      .input("Dob", new Date(Dob))
-      .input("DateOfJoining", DateOfJoining ? new Date(DateOfJoining) : new Date())
-      .input("Religion", Religion || null)
-      .input("Caste", Caste || null)
-      .input("FathersName", FathersName || null)
-      .input("FathersMobileNo", FathersMobileNo || null)
-      .input("MothersName", MothersName || null)
-      .input("MothersMobileNo", MothersMobileNo || null)
-      .input("BranchName", BranchName || null)
-      .input("Address", Address || null)
-      .input("City", City || null)
-      .input("State", State || null)
-      .input("Country", Country || null)
-      .input("Pincode", Pincode || null)
-      .input("ContactNo", ContactNo || null)
-      .input("HighestQualification", HighestQualification || null)
-      .input("QualificationYear", QualificationYear || null)
-      .input("Percentage", Percentage || null)
-      .input("RegistratoinFee", RegistratoinFee || null)
-      .input("ProfileImage", profilePath)
-      .input("DocumentImage", documentPath)
-      .input("ReferenceBy", ReferenceBy || null)
-      .input("Status", Status || null)
-      .query(`
-        INSERT INTO dbo.StudentRegistration
-        (
-          StudentFirstName,
-          StudentLastName,
-          RegistrationNumber,
-          Gender,
-          Dob,
-          Religion,
-          Caste,
-          FathersName,
-          FathersMobileNo,
-          MothersName,
-          MothersMobileNo,
-          BranchName,
-          Address,
-          City,
-          State,
-          Country,
-          Pincode,
-          ContactNo,
-          HighestQualification,
-          QualificationYear,
-          Percentage,
-          RegistratoinFee,
-          ProfileImage,
-          DocumentImage,
-          ReferenceBy,
-          Status,
-          Active,
-          CreatedBy,
-          CreatedOn
-        )
-        VALUES
-        (
-          @StudentFirstName,
-          @StudentLastName,
-          @RegistrationNumber,
-          @Gender,
-          @Dob,
-          @Religion,
-          @Caste,
-          @FathersName,
-          @FathersMobileNo,
-          @MothersName,
-          @MothersMobileNo,
-          @BranchName,
-          @Address,
-          @City,
-          @State,
-          @Country,
-          @Pincode,
-          @ContactNo,
-          @HighestQualification,
-          @QualificationYear,
-          @Percentage,
-          @RegistratoinFee,
-          @ProfileImage,
-          @DocumentImage,
-          @ReferenceBy,
-          @Status,
-          1,
-          1,
-          @DateOfJoining
-        );
-
-        SELECT SCOPE_IDENTITY() AS StudentId;
-      `);
-
-    const studentId = insertResult.recordset[0].StudentId;
-
-    // Create Login
+    // Pre-compute login password hash BEFORE starting DB transaction
     const passwordPlain = moment(Dob).format("DDMMYYYY");
     const passwordHash = await bcrypt.hash(passwordPlain, 10);
 
-    await pool.request()
-      .input("UserName", registrationNumber)
-      .input("Password", passwordHash)
-      .input("StudentId", studentId)
-      .query(`
-        INSERT INTO dbo.UserDetail
-        (
-          UserName,
-          Password,
-          UserTypeId,
-          Active,
-          CreatedBy,
-          CreatedOn,
-          StudentId
-        )
-        VALUES
-        (
-          @UserName,
-          @Password,
-          3,
-          1,
-          1,
-          GETDATE(),
-          @StudentId
-        );
-      `);
+    // Normalize optional course assignment IDs (supports both singular courseId and array/CSV courseIds)
+    const parsedCourseIds = new Set();
+    if (courseId) parsedCourseIds.add(Number(courseId));
+    if (Array.isArray(courseIds)) {
+      courseIds.forEach((id) => {
+        if (Number(id)) parsedCourseIds.add(Number(id));
+      });
+    } else if (typeof courseIds === "string" && courseIds.trim()) {
+      courseIds.split(",").forEach((id) => {
+        if (Number(id.trim())) parsedCourseIds.add(Number(id.trim()));
+      });
+    }
 
-    // Assign Course
-    if (courseId) {
-      await pool.request()
-        .input("StudentId", studentId)
-        .input("CourseId", courseId)
+    let parsedNotifPrefs = null;
+    if (notificationPreferences) {
+      try {
+        parsedNotifPrefs =
+          typeof notificationPreferences === "string"
+            ? JSON.parse(notificationPreferences)
+            : notificationPreferences;
+      } catch {
+        parsedNotifPrefs = null;
+      }
+    }
+
+    // Atomic SQL Server Transaction: StudentRegistration + UserDetail + CourseMap + NotificationQueue (Part 5.1)
+    const tx = new mssql.Transaction(pool);
+    await tx.begin();
+
+    let studentId;
+    let notificationSummary = { queuedCount: 0, jobs: [] };
+
+    try {
+      const insertResult = await new mssql.Request(tx)
+        .input("StudInitialCodeId", StudInitialCodeId ? Number(StudInitialCodeId) : null)
+        .input("StudentFirstName", StudentFirstName)
+        .input("StudentLastName", StudentLastName || null)
+        .input("RegistrationNumber", registrationNumber)
+        .input("Gender", Gender || null)
+        .input("Dob", new Date(Dob))
+        .input("DateOfJoining", DateOfJoining ? new Date(DateOfJoining) : new Date())
+        .input("Religion", Religion || null)
+        .input("Caste", Caste || null)
+        .input("FathersName", FathersName || null)
+        .input("FathersMobileNo", FathersMobileNo || null)
+        .input("MothersName", MothersName || null)
+        .input("MothersMobileNo", MothersMobileNo || null)
+        .input("BranchName", BranchName || null)
+        .input("Address", Address || null)
+        .input("City", City || null)
+        .input("State", State || null)
+        .input("Country", Country || null)
+        .input("Pincode", Pincode || null)
+        .input("ContactNo", ContactNo || null)
+        .input("EmailId", EmailId || null)
+        .input("HighestQualification", HighestQualification || null)
+        .input("QualificationYear", QualificationYear || null)
+        .input("Percentage", Percentage || null)
+        .input("RegistratoinFee", RegistratoinFee || null)
+        .input("ProfileImage", profilePath)
+        .input("DocumentImage", documentPath)
+        .input("ReferenceBy", ReferenceBy || null)
+        .input("Status", Status || null)
+        .input("CreatedBy", req.user?.UserId || 1)
         .query(`
-          INSERT INTO dbo.StudentCourseMap
+          INSERT INTO dbo.StudentRegistration
           (
-            StudentId,
-            CourseId,
+            StudInitialCodeId,
+            StudentFirstName,
+            StudentLastName,
+            RegistrationNumber,
+            Gender,
+            Dob,
+            Religion,
+            Caste,
+            FathersName,
+            FathersMobileNo,
+            MothersName,
+            MothersMobileNo,
+            BranchName,
+            Address,
+            City,
+            State,
+            Country,
+            Pincode,
+            ContactNo,
+            EmailId,
+            HighestQualification,
+            QualificationYear,
+            Percentage,
+            RegistratoinFee,
+            ProfileImage,
+            DocumentImage,
+            ReferenceBy,
+            Status,
             Active,
-            AssignedOn
+            CreatedBy,
+            CreatedOn
           )
           VALUES
           (
-            @StudentId,
-            @CourseId,
+            @StudInitialCodeId,
+            @StudentFirstName,
+            @StudentLastName,
+            @RegistrationNumber,
+            @Gender,
+            @Dob,
+            @Religion,
+            @Caste,
+            @FathersName,
+            @FathersMobileNo,
+            @MothersName,
+            @MothersMobileNo,
+            @BranchName,
+            @Address,
+            @City,
+            @State,
+            @Country,
+            @Pincode,
+            @ContactNo,
+            @EmailId,
+            @HighestQualification,
+            @QualificationYear,
+            @Percentage,
+            @RegistratoinFee,
+            @ProfileImage,
+            @DocumentImage,
+            @ReferenceBy,
+            @Status,
             1,
-            GETDATE()
+            @CreatedBy,
+            @DateOfJoining
+          );
+
+          SELECT SCOPE_IDENTITY() AS StudentId;
+        `);
+
+      studentId = Number(insertResult.recordset[0].StudentId);
+
+      // Create Login inside the same transaction
+      await new mssql.Request(tx)
+        .input("UserName", registrationNumber)
+        .input("Password", passwordHash)
+        .input("StudentId", studentId)
+        .input("CreatedBy", req.user?.UserId || 1)
+        .query(`
+          INSERT INTO dbo.UserDetail
+          (
+            UserName,
+            Password,
+            UserTypeId,
+            Active,
+            CreatedBy,
+            CreatedOn,
+            StudentId
+          )
+          VALUES
+          (
+            @UserName,
+            @Password,
+            3,
+            1,
+            @CreatedBy,
+            GETDATE(),
+            @StudentId
           );
         `);
+
+      // Assign Course(s) inside the same transaction
+      for (const cid of parsedCourseIds) {
+        await new mssql.Request(tx)
+          .input("StudentId", studentId)
+          .input("CourseId", cid)
+          .query(`
+            INSERT INTO dbo.StudentCourseMap
+            (
+              StudentId,
+              CourseId,
+              Active,
+              AssignedOn
+            )
+            VALUES
+            (
+              @StudentId,
+              @CourseId,
+              1,
+              GETDATE()
+            );
+          `);
+      }
+
+      // Queue up to 4 Registration Confirmation Notifications inside the SAME SQL transaction
+      notificationSummary = await enqueueRegistrationNotificationsInTransaction(tx, {
+        studentId,
+        registrationNumber,
+        studentFirstName: StudentFirstName,
+        studentLastName: StudentLastName,
+        contactNo: ContactNo,
+        fathersName: FathersName,
+        fathersMobileNo: FathersMobileNo,
+        mothersName: MothersName,
+        mothersMobileNo: MothersMobileNo,
+        createdBy: req.user?.UserId || 1,
+        channelOverrides: parsedNotifPrefs,
+      });
+
+      await tx.commit();
+    } catch (txErr) {
+      try {
+        await tx.rollback();
+      } catch {
+        // ignore rollback secondary error
+      }
+      throw txErr;
     }
 
     res.json({
@@ -1487,7 +1573,9 @@ exports.addStudent = async (req, res) => {
       studentId,
       username: registrationNumber,
       initialPassword: passwordPlain,
-      courseAssigned: !!courseId
+      courseAssigned: parsedCourseIds.size > 0,
+      notificationsQueued: notificationSummary.queuedCount,
+      notificationJobs: notificationSummary.jobs,
     });
 
   } catch (err) {

@@ -2,19 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+  process.env.NEXT_PUBLIC_BACKEND_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.BACKEND_URL ||
+  "http://localhost:5000";
 
 export async function POST(request: NextRequest) {
   try {
-    // ✅ Get token from cookie
-    const token = (await cookies()).get("token")?.value;
+    // ✅ Get token from Authorization header or cookie
+    const headerAuth = request.headers.get("authorization");
+    const cookieToken = (await cookies()).get("token")?.value;
+    const rawToken = headerAuth || cookieToken;
 
-    if (!token) {
+    if (!rawToken) {
       return NextResponse.json(
         { message: "Unauthorized" },
         { status: 401 }
       );
     }
+
+    const bearer = rawToken.startsWith("Bearer ") ? rawToken : `Bearer ${rawToken}`;
 
     // ✅ Read multipart form-data
     const formData = await request.formData();
@@ -25,7 +32,7 @@ export async function POST(request: NextRequest) {
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${token}`, // 🔥 REQUIRED
+          Authorization: bearer,
         },
         body: formData, // 🔥 DO NOT JSON.stringify
       }

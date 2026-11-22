@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon index.js",
-    "test": "node test/certificateFlow.smoke.js"
+    "worker": "node src/worker/notificationWorker.js",
+    "migrate:comm": "node -e \"require('./src/scripts/ensureCommunicationSchema').ensureCommunicationSchema().then(()=>{console.log('Migration complete');process.exit(0);}).catch(e=>{console.error(e);process.exit(1);})\"",
+    "test": "node test/certificateFlow.smoke.js",
+    "test:comm": "node test/communicationPlatform.smoke.js"
   },
   "keywords": [],
   "author": "",

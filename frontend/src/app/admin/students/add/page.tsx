@@ -389,6 +389,13 @@ export default function AddStudentPage() {
   const [showCropModal, setShowCropModal] = useState(false);
   const [imageToCrop, setImageToCrop] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState({
+    enabled: true,
+    sendStudentWhatsApp: true,
+    sendStudentSMS: true,
+    sendParentWhatsApp: true,
+    sendParentSMS: true,
+  });
 
   const profileFileRef = useRef<HTMLInputElement>(null);
   const profileCameraRef = useRef<HTMLInputElement>(null);
@@ -561,13 +568,15 @@ export default function AddStudentPage() {
       if (formData.ProfileImage) formDataToSend.append("profile", formData.ProfileImage);
       if (formData.DocumentImage) formDataToSend.append("document", formData.DocumentImage);
       selectedCourses.forEach((id) => formDataToSend.append("courseIds", id.toString()));
+      formDataToSend.append("notificationPreferences", JSON.stringify(notifPrefs));
 
       const response = await fetch("/api/student/add", { method: "POST", body: formDataToSend });
       const data = await response.json();
 
       if (response.ok) {
+        const queuedCount = data?.notificationsQueued ?? 0;
         toast.success(
-          `Student added successfully!\nUsername: ${data.username}\nInitial Password: ${data.initialPassword}`,
+          `Student added successfully!\nUsername: ${data.username}\nInitial Password: ${data.initialPassword}\nQueued Welcome Notifications: ${queuedCount} message(s)`,
           { autoClose: 10000 }
         );
     setFormData({
@@ -952,6 +961,58 @@ export default function AddStudentPage() {
               <input type="text" name="ReferenceBy" value={formData.ReferenceBy} onChange={handleChange} className={inputCls} placeholder="Who referred this student?" />
             </div>
           </div>
+        </div>
+
+        {/* ── Automated Registration Notifications (WhatsApp + SMS) ──────── */}
+        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900">
+                Automated Welcome &amp; Registration Notifications
+              </h3>
+              <p className="text-xs text-gray-600">
+                Queued atomically in SQL Server upon registration and delivered safely via OpenWA WhatsApp &amp; TextBee SMS
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={notifPrefs.enabled}
+                onChange={(e) =>
+                  setNotifPrefs((p) => ({ ...p, enabled: e.target.checked }))
+                }
+              />
+              Enable Registration Dispatch
+            </label>
+          </div>
+
+          {notifPrefs.enabled && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+              {[
+                ["sendStudentWhatsApp", "1. Student WhatsApp Welcome"],
+                ["sendStudentSMS", "2. Student SMS Confirmation"],
+                ["sendParentWhatsApp", "3. Parent WhatsApp Confirmation"],
+                ["sendParentSMS", "4. Parent SMS Confirmation"],
+              ].map(([field, label]) => (
+                <label
+                  key={field}
+                  className="flex items-center gap-2 rounded-lg border border-amber-200/80 bg-white px-3 py-2 font-medium text-gray-800 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={(notifPrefs as any)[field]}
+                    onChange={(e) =>
+                      setNotifPrefs((p) => ({
+                        ...p,
+                        [field]: e.target.checked,
+                      }))
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* ── Actions ────────────────────────────────────────────────────── */}

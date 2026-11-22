@@ -240,6 +240,14 @@ router.get("/:id/photo", admin.getStudentPhoto);
 // 📄 Student document
 router.get("/:id/document", admin.getStudentDocument);
 
+// 📨 Student communication history (admin or self student)
+const communicationController = require("../controllers/communicationController");
+router.get(
+  "/:studentId/communications",
+  roleCheck("admin", "student"),
+  communicationController.getStudentCommunicationHistory
+);
+
 // 👤 Full student profile
 router.get(
   "/:id",
