@@ -31,7 +31,9 @@ router.get(
 // Bulk operations
 router.post("/table/:table/pk/:pk/bulk-delete", tableController.bulkDeleteTableData);
 
-// Export
+// Manage metadata + Export
+router.get("/manage", adminController.getAllTablesForManagement);
+router.get("/export/:table", adminController.exportTableData);
 router.get("/table/:table/export", adminController.exportTableData);
 
 module.exports = router;

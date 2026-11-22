@@ -1,44 +1,191 @@
 const { connectDB } = require("../config/db");
 
+const SAFE_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-const AUTO_COLUMNS = [
-  "id",
+function assertSafeIdent(name, label = "identifier") {
+  if (!name || typeof name !== "string" || !SAFE_IDENT_RE.test(name)) {
+    const err = new Error(`Invalid ${label}`);
+    err.status = 400;
+    throw err;
+  }
+  return name;
+}
+
+const SYSTEM_MANAGED_COLUMNS = new Set([
   "createdby",
   "createdon",
   "updatedby",
   "updatedon",
-  "active"
-];
+]);
 
-function cleanInsertPayload(data, userId) {
-  const cleaned = {};
+/**
+ * Inspect table columns + IDENTITY/PK metadata from SQL Server so we:
+ *  - never include IDENTITY or primary-key columns in INSERT/UPDATE SET
+ *  - only write columns that actually exist on the target table (e.g. MasterUserType
+ *    has no Active/CreatedBy/UpdatedOn columns)
+ *  - coerce empty strings to NULL for nullable/numeric/date columns
+ */
+async function getTableColumnMeta(pool, table) {
+  assertSafeIdent(table, "table name");
 
-  for (const key in data) {
-    const lower = key.toLowerCase();
+  const result = await pool.request()
+    .input("table", table)
+    .query(`
+      SELECT
+        c.COLUMN_NAME,
+        c.DATA_TYPE,
+        c.IS_NULLABLE,
+        c.CHARACTER_MAXIMUM_LENGTH,
+        c.COLUMN_DEFAULT,
+        c.ORDINAL_POSITION,
+        ISNULL(COLUMNPROPERTY(OBJECT_ID(QUOTENAME(c.TABLE_SCHEMA) + '.' + QUOTENAME(c.TABLE_NAME)), c.COLUMN_NAME, 'IsIdentity'), 0) AS IS_IDENTITY,
+        CASE WHEN pk.COLUMN_NAME IS NOT NULL THEN 1 ELSE 0 END AS IS_PRIMARY_KEY
+      FROM INFORMATION_SCHEMA.COLUMNS c
+      LEFT JOIN (
+        SELECT ku.TABLE_SCHEMA, ku.TABLE_NAME, ku.COLUMN_NAME
+        FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
+        INNER JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
+          ON tc.CONSTRAINT_NAME = ku.CONSTRAINT_NAME
+          AND tc.TABLE_SCHEMA = ku.TABLE_SCHEMA
+          AND tc.TABLE_NAME = ku.TABLE_NAME
+        WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
+      ) pk
+        ON pk.TABLE_SCHEMA = c.TABLE_SCHEMA
+        AND pk.TABLE_NAME = c.TABLE_NAME
+        AND pk.COLUMN_NAME = c.COLUMN_NAME
+      WHERE c.TABLE_NAME = @table
+      ORDER BY c.ORDINAL_POSITION
+    `);
 
-    // Skip system managed columns
-    if (AUTO_COLUMNS.includes(lower)) continue;
-
-    // Skip primary key
-    if (lower === "studinitialcodeid") continue;
-
-    cleaned[key] = data[key];
-  }
-
-  // 🔥 Ensure Active always exists
-  if (!("Active" in cleaned)) {
-    cleaned["Active"] = 1;
-  }
-
-  // 🔥 Ensure CreatedBy is set
-  if (!("CreatedBy" in cleaned)) {
-    cleaned["CreatedBy"] = userId || 1;   // fallback 1 for safety
-  }
-
-  return cleaned;
+  return result.recordset || [];
 }
 
+function normalizeColumnValue(rawValue, colMeta) {
+  if (rawValue === undefined) return undefined;
+  if (rawValue === null) return null;
 
+  const dataType = String(colMeta?.DATA_TYPE || "").toLowerCase();
+
+  if (rawValue === "") {
+    if (
+      dataType.includes("char") ||
+      dataType.includes("text")
+    ) {
+      return colMeta?.IS_NULLABLE === "YES" ? null : "";
+    }
+    return null;
+  }
+
+  if (
+    dataType.includes("int") ||
+    dataType.includes("decimal") ||
+    dataType.includes("numeric") ||
+    dataType.includes("float") ||
+    dataType.includes("real") ||
+    dataType.includes("money")
+  ) {
+    if (typeof rawValue === "boolean") return rawValue ? 1 : 0;
+    const n = Number(rawValue);
+    return Number.isNaN(n) ? null : n;
+  }
+
+  if (dataType === "bit") {
+    if (typeof rawValue === "boolean") return rawValue ? 1 : 0;
+    if (rawValue === 1 || rawValue === "1" || String(rawValue).toLowerCase() === "true") return 1;
+    if (rawValue === 0 || rawValue === "0" || String(rawValue).toLowerCase() === "false") return 0;
+    return Boolean(rawValue) ? 1 : 0;
+  }
+
+  if (dataType.includes("date") || dataType.includes("time")) {
+    if (rawValue instanceof Date) return rawValue;
+    const d = new Date(rawValue);
+    return Number.isNaN(d.getTime()) ? rawValue : d;
+  }
+
+  return rawValue;
+}
+
+function buildInsertPayload(rawData, schemaCols, userId) {
+  const colMap = new Map();
+  for (const col of schemaCols) {
+    colMap.set(col.COLUMN_NAME.toLowerCase(), col);
+  }
+
+  const cleaned = {};
+
+  for (const [key, val] of Object.entries(rawData || {})) {
+    const lower = key.toLowerCase();
+    const meta = colMap.get(lower);
+
+    // If schema metadata is available, skip unknown, identity, or PK columns
+    if (schemaCols.length > 0) {
+      if (!meta) continue;
+      if (meta.IS_IDENTITY === 1 || meta.IS_PRIMARY_KEY === 1) continue;
+    } else {
+      if (lower === "id" || lower === "studinitialcodeid") continue;
+    }
+
+    if (SYSTEM_MANAGED_COLUMNS.has(lower)) continue;
+
+    const targetName = meta ? meta.COLUMN_NAME : key;
+    const normalized = normalizeColumnValue(val, meta);
+    if (normalized !== undefined) {
+      cleaned[targetName] = normalized;
+    }
+  }
+
+  // Populate Active = 1 if table has Active column and caller didn't pass one
+  const activeCol = colMap.get("active");
+  if (activeCol && !(activeCol.COLUMN_NAME in cleaned)) {
+    cleaned[activeCol.COLUMN_NAME] = 1;
+  }
+
+  // Populate CreatedBy if table has CreatedBy column
+  const createdByCol = colMap.get("createdby");
+  if (createdByCol && !(createdByCol.COLUMN_NAME in cleaned)) {
+    cleaned[createdByCol.COLUMN_NAME] = userId || 1;
+  }
+
+  return { cleaned, colMap };
+}
+
+function buildUpdatePayload(rawData, schemaCols, pkColumn, userId) {
+  const colMap = new Map();
+  for (const col of schemaCols) {
+    colMap.set(col.COLUMN_NAME.toLowerCase(), col);
+  }
+
+  const pkLower = String(pkColumn || "").toLowerCase();
+  const cleaned = {};
+
+  for (const [key, val] of Object.entries(rawData || {})) {
+    const lower = key.toLowerCase();
+    if (lower === pkLower) continue;
+    if (SYSTEM_MANAGED_COLUMNS.has(lower)) continue;
+
+    const meta = colMap.get(lower);
+    if (schemaCols.length > 0) {
+      if (!meta) continue;
+      if (meta.IS_IDENTITY === 1 || meta.IS_PRIMARY_KEY === 1) continue;
+    } else {
+      if (lower === "id" || lower === "studinitialcodeid") continue;
+    }
+
+    const targetName = meta ? meta.COLUMN_NAME : key;
+    const normalized = normalizeColumnValue(val, meta);
+    if (normalized !== undefined) {
+      cleaned[targetName] = normalized;
+    }
+  }
+
+  // Set UpdatedBy if table has that column
+  const updatedByCol = colMap.get("updatedby");
+  if (updatedByCol) {
+    cleaned[updatedByCol.COLUMN_NAME] = userId || 1;
+  }
+
+  return { cleaned, colMap };
+}
 
 // Get all tables in the database
 exports.getAllTables = async (req, res) => {
@@ -48,13 +195,20 @@ exports.getAllTables = async (req, res) => {
       SELECT 
         t.TABLE_SCHEMA as schema_name,
         t.TABLE_NAME as table_name,
-        c.COLUMN_NAME as primary_key,
+        pk.COLUMN_NAME as primary_key,
         t.TABLE_TYPE as table_type
       FROM INFORMATION_SCHEMA.TABLES t
-      LEFT JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE c
-        ON c.TABLE_NAME = t.TABLE_NAME 
-        AND c.TABLE_SCHEMA = t.TABLE_SCHEMA
-        AND c.CONSTRAINT_NAME LIKE 'PK_%'
+      LEFT JOIN (
+        SELECT ku.TABLE_SCHEMA, ku.TABLE_NAME, ku.COLUMN_NAME
+        FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
+        INNER JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
+          ON tc.CONSTRAINT_NAME = ku.CONSTRAINT_NAME
+          AND tc.TABLE_SCHEMA = ku.TABLE_SCHEMA
+          AND tc.TABLE_NAME = ku.TABLE_NAME
+        WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
+      ) pk
+        ON pk.TABLE_NAME = t.TABLE_NAME 
+        AND pk.TABLE_SCHEMA = t.TABLE_SCHEMA
       WHERE t.TABLE_TYPE = 'BASE TABLE'
         AND t.TABLE_NAME NOT LIKE 'sys%'
         AND t.TABLE_NAME NOT LIKE 'MS%'
@@ -65,6 +219,7 @@ exports.getAllTables = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
 exports.getTableSchema = async (req, res) => {
   try {
     const { table } = req.params;
@@ -74,23 +229,11 @@ exports.getTableSchema = async (req, res) => {
       return res.status(400).json({ message: "Table name required" });
     }
 
-    const result = await pool.request().query(`
-      SELECT 
-        COLUMN_NAME,
-        DATA_TYPE,
-        IS_NULLABLE,
-        CHARACTER_MAXIMUM_LENGTH,
-        COLUMN_DEFAULT,
-        ORDINAL_POSITION
-      FROM INFORMATION_SCHEMA.COLUMNS
-      WHERE TABLE_NAME = '${table.replace(/'/g, "''")}'
-      ORDER BY ORDINAL_POSITION
-    `);
-
-    res.json(result.recordset);
+    const cols = await getTableColumnMeta(pool, table);
+    res.json(cols);
   } catch (err) {
     console.error("SCHEMA ERROR:", err);
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 };
 
@@ -172,27 +315,36 @@ exports.getTableData = async (req, res) => {
 exports.insertTableData = async (req, res) => {
   try {
     const { table } = req.params;
+    assertSafeIdent(table, "table name");
 
-    // ✅ CLEAN PAYLOAD
-    const data = cleanInsertPayload(req.body);
+    const pool = await connectDB();
+    const schemaCols = await getTableColumnMeta(pool, table);
+    const userId = req.user?.EmployeeId || req.user?.UserId || 1;
 
-    if (!Object.keys(data).length) {
+    const { cleaned: data, colMap } = buildInsertPayload(req.body, schemaCols, userId);
+
+    const columns = Object.keys(data);
+    if (!columns.length) {
       return res.status(400).json({ message: "No insertable fields provided" });
     }
 
-    const pool = await connectDB();
-    const columns = Object.keys(data);
-    const values = Object.values(data);
-
-    const params = columns.map((_, i) => `@p${i}`).join(",");
-    const columnNames = columns.map(c => `[${c}]`).join(",");
-
     const request = pool.request();
-    values.forEach((v, i) => request.input(`p${i}`, v));
+    const columnNames = columns.map((c) => `[${c}]`);
+    const paramNames = columns.map((c, i) => {
+      request.input(`p${i}`, data[c]);
+      return `@p${i}`;
+    });
+
+    // If CreatedOn exists and has no DB default, set GETDATE()
+    const createdOnCol = colMap.get("createdon");
+    if (createdOnCol && !createdOnCol.COLUMN_DEFAULT) {
+      columnNames.push(`[${createdOnCol.COLUMN_NAME}]`);
+      paramNames.push("GETDATE()");
+    }
 
     const query = `
-      INSERT INTO [dbo].[${table}] (${columnNames})
-      VALUES (${params})
+      INSERT INTO [dbo].[${table}] (${columnNames.join(", ")})
+      VALUES (${paramNames.join(", ")})
     `;
 
     await request.query(query);
@@ -200,61 +352,90 @@ exports.insertTableData = async (req, res) => {
     res.json({ message: "Inserted successfully" });
   } catch (err) {
     console.error("INSERT ERROR:", err);
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 };
 
 exports.updateTableData = async (req, res) => {
   try {
     const { table, pk, id } = req.params;
-    const data = cleanInsertPayload(req.body);
+    assertSafeIdent(table, "table name");
+    assertSafeIdent(pk, "primary key");
 
-    if (!Object.keys(data).length) {
+    const pool = await connectDB();
+    const schemaCols = await getTableColumnMeta(pool, table);
+    const userId = req.user?.EmployeeId || req.user?.UserId || 1;
+
+    const { cleaned: data, colMap } = buildUpdatePayload(
+      req.body,
+      schemaCols,
+      pk,
+      userId
+    );
+
+    const keys = Object.keys(data);
+    const updatedOnCol = colMap.get("updatedon");
+
+    if (!keys.length && !updatedOnCol) {
       return res.status(400).json({ message: "No updatable fields provided" });
     }
 
-    const setClause = Object.keys(data)
-      .map((c, i) => `[${c}] = @v${i}`)
-      .join(",");
-
-    const pool = await connectDB();
     const request = pool.request();
+    const assignments = keys.map((col, i) => {
+      request.input(`v${i}`, data[col]);
+      return `[${col}] = @v${i}`;
+    });
 
-    Object.values(data).forEach((v, i) => request.input(`v${i}`, v));
-    request.input("id", id);
+    if (updatedOnCol) {
+      assignments.push(`[${updatedOnCol.COLUMN_NAME}] = GETDATE()`);
+    }
 
-    await request.query(`
+    const pkMeta = colMap.get(pk.toLowerCase());
+    const normalizedId = normalizeColumnValue(id, pkMeta);
+    request.input("id", normalizedId !== undefined ? normalizedId : id);
+
+    const result = await request.query(`
       UPDATE [dbo].[${table}]
-      SET ${setClause}
+      SET ${assignments.join(", ")}
       WHERE [${pk}] = @id
     `);
+
+    if (result.rowsAffected && result.rowsAffected[0] === 0) {
+      return res.status(404).json({ message: "Record not found" });
+    }
 
     res.json({ message: "Updated successfully" });
   } catch (err) {
     console.error("UPDATE ERROR:", err);
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 };
+
 exports.deleteTableData = async (req, res) => {
   try {
     const { table, pk, id } = req.params;
+    assertSafeIdent(table, "table name");
+    assertSafeIdent(pk, "primary key");
+
     const pool = await connectDB();
 
-    const hasActive = await pool.request().query(`
-      SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-      WHERE TABLE_NAME='${table}' AND COLUMN_NAME='Active'
-    `);
+    const hasActive = await pool.request()
+      .input("table", table)
+      .query(`
+        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_NAME = @table AND COLUMN_NAME = 'Active'
+      `);
 
     const query = hasActive.recordset.length
-      ? `UPDATE [dbo].[${table}] SET Active=0 WHERE [${pk}]=@id`
-      : `DELETE FROM [dbo].[${table}] WHERE [${pk}]=@id`;
+      ? `UPDATE [dbo].[${table}] SET Active = 0 WHERE [${pk}] = @id`
+      : `DELETE FROM [dbo].[${table}] WHERE [${pk}] = @id`;
 
     await pool.request().input("id", id).query(query);
 
     res.json({ message: "Deleted successfully" });
   } catch (err) {
     console.error("DELETE ERROR:", err);
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 };
 
@@ -453,6 +634,8 @@ exports.searchAcrossTables = async (req, res) => {
 exports.bulkDeleteTableData = async (req, res) => {
   try {
     const { table, pk } = req.params;
+    assertSafeIdent(table, "table name");
+    assertSafeIdent(pk, "primary key");
     const { ids } = req.body;
 
     if (!Array.isArray(ids) || !ids.length) {
@@ -460,15 +643,35 @@ exports.bulkDeleteTableData = async (req, res) => {
     }
 
     const pool = await connectDB();
-    const idList = ids.map(id => `'${id}'`).join(",");
+    const hasActive = await pool.request()
+      .input("table", table)
+      .query(`
+        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_NAME = @table AND COLUMN_NAME = 'Active'
+      `);
 
-    await pool.request().query(`
-      DELETE FROM [dbo].[${table}]
-      WHERE [${pk}] IN (${idList})
-    `);
+    const reqPool = pool.request();
+    const paramNames = ids.map((val, idx) => {
+      reqPool.input(`id${idx}`, val);
+      return `@id${idx}`;
+    });
+
+    const query = hasActive.recordset.length
+      ? `UPDATE [dbo].[${table}] SET Active = 0 WHERE [${pk}] IN (${paramNames.join(",")})`
+      : `DELETE FROM [dbo].[${table}] WHERE [${pk}] IN (${paramNames.join(",")})`;
+
+    await reqPool.query(query);
 
     res.json({ message: "Bulk delete successful" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
+};
+
+exports._helpers = {
+  assertSafeIdent,
+  getTableColumnMeta,
+  normalizeColumnValue,
+  buildInsertPayload,
+  buildUpdatePayload,
 };

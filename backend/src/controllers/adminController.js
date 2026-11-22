@@ -44,8 +44,9 @@ const ALLOWED_MASTER_TABLES = [
   "MasterUserType",
   "MasterDesignation",
   "MasterEmployeeType",
-  "StudentInitialCode"
-
+  "MasterAddress",
+  "StudentInitialCode",
+  "EmployeeInitialCode",
 ];
 
 
@@ -196,7 +197,7 @@ exports.getAllTablesForManagement = async (req, res) => {
       SELECT 
         t.TABLE_SCHEMA as schema_name,
         t.TABLE_NAME as table_name,
-        c.COLUMN_NAME as primary_key,
+        pk.COLUMN_NAME as primary_key,
         t.TABLE_TYPE as table_type,
         (
           SELECT COUNT(*) 
@@ -212,10 +213,17 @@ exports.getAllTablesForManagement = async (req, res) => {
             AND i.is_primary_key = 1
         ) as has_primary_key
       FROM INFORMATION_SCHEMA.TABLES t
-      LEFT JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE c
-        ON c.TABLE_NAME = t.TABLE_NAME 
-        AND c.TABLE_SCHEMA = t.TABLE_SCHEMA
-        AND c.CONSTRAINT_NAME LIKE 'PK_%'
+      LEFT JOIN (
+        SELECT ku.TABLE_SCHEMA, ku.TABLE_NAME, ku.COLUMN_NAME
+        FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
+        INNER JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
+          ON tc.CONSTRAINT_NAME = ku.CONSTRAINT_NAME
+          AND tc.TABLE_SCHEMA = ku.TABLE_SCHEMA
+          AND tc.TABLE_NAME = ku.TABLE_NAME
+        WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
+      ) pk
+        ON pk.TABLE_NAME = t.TABLE_NAME 
+        AND pk.TABLE_SCHEMA = t.TABLE_SCHEMA
       WHERE t.TABLE_TYPE = 'BASE TABLE'
         AND t.TABLE_NAME NOT LIKE 'sys%'
         AND t.TABLE_NAME NOT LIKE 'MS%'
@@ -491,15 +499,19 @@ exports.hardDeleteUser = async (req, res) => {
 
 // Fetch any table (admin only)
 exports.getTableData = async (req, res) => {
-  const { table } = req.params;
+  try {
+    const { table } = req.params;
 
-  if (!ALLOWED_MASTER_TABLES.includes(table)) {
-    return res.status(403).json({ message: "Table not allowed" });
+    if (!ALLOWED_MASTER_TABLES.includes(table)) {
+      return res.status(403).json({ message: "Table not allowed" });
+    }
+
+    const pool = await connectDB();
+    const result = await pool.request().query(`SELECT * FROM [dbo].[${table}]`);
+    res.json(result.recordset);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
-
-  const pool = await connectDB();
-  const result = await pool.request().query(`SELECT * FROM dbo.${table}`);
-  res.json(result.recordset);
 };
 
 // Insert into any table (admin only)
@@ -508,61 +520,27 @@ exports.insertIntoTable = async (req, res) => {
   if (!ALLOWED_MASTER_TABLES.includes(table))
     return res.status(403).json({ message: "Table not allowed" });
 
-  const fields = Object.keys(req.body);
-  const values = Object.values(req.body);
-
-  const columns = fields.join(",");
-  const params = fields.map(f => `@${f}`).join(",");
-
-  const pool = await connectDB();
-  const request = pool.request();
-
-  fields.forEach((f, i) => request.input(f, values[i]));
-
-  await request.query(`
-    INSERT INTO dbo.${table} (${columns}) VALUES (${params})
-  `);
-
-  res.json({ message: "Inserted successfully" });
+  return require("./tableController").insertTableData(req, res);
 };
 
 
 // Update any table by PK (admin only)
 exports.updateTableData = async (req, res) => {
-  const { table, pk, id } = req.params;
+  const { table } = req.params;
   if (!ALLOWED_MASTER_TABLES.includes(table))
     return res.status(403).json({ message: "Table not allowed" });
 
-  const updates = Object.keys(req.body)
-    .map(k => `${k}=@${k}`)
-    .join(",");
-
-  const pool = await connectDB();
-  const request = pool.request();
-
-  Object.entries(req.body).forEach(([k, v]) => request.input(k, v));
-  request.input("id", id);
-
-  await request.query(`
-    UPDATE dbo.${table} SET ${updates} WHERE ${pk}=@id
-  `);
-
-  res.json({ message: "Updated successfully" });
+  return require("./tableController").updateTableData(req, res);
 };
 
 
 // Delete any table row by PK (admin only)
 exports.deleteTableData = async (req, res) => {
-  const { table, pk, id } = req.params;
+  const { table } = req.params;
   if (!ALLOWED_MASTER_TABLES.includes(table))
     return res.status(403).json({ message: "Table not allowed" });
 
-  const pool = await connectDB();
-  await pool.request()
-    .input("id", id)
-    .query(`UPDATE dbo.${table} SET Active=0 WHERE ${pk}=@id`);
-
-  res.json({ message: "Deleted successfully" });
+  return require("./tableController").deleteTableData(req, res);
 };
 
 // Fetch all courses

@@ -24,6 +24,8 @@ type TableRow = Record<string, any>;
 
 type SchemaColumn = {
   COLUMN_NAME: string;
+  IS_PRIMARY_KEY?: number | boolean;
+  IS_IDENTITY?: number | boolean;
 };
 
 type TableInfo = {
@@ -168,8 +170,17 @@ export default function TableManagementPage() {
     setShowFormModal(true);
   };
 
-  const getPrimaryKey = () =>
-    tableInfo?.primary_key || tableSchema[0]?.COLUMN_NAME;
+  const getPrimaryKey = () => {
+    if (tableInfo?.primary_key) return tableInfo.primary_key;
+    const pkCol = tableSchema.find(
+      (c) =>
+        c.IS_PRIMARY_KEY === 1 ||
+        c.IS_PRIMARY_KEY === true ||
+        c.IS_IDENTITY === 1 ||
+        c.IS_IDENTITY === true
+    );
+    return pkCol?.COLUMN_NAME || tableSchema[0]?.COLUMN_NAME;
+  };
 
   const handleDelete = async (row: TableRow) => {
     const pk = getPrimaryKey();
@@ -269,14 +280,17 @@ if (!pk) {
         });
       }
 
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null);
+        throw new Error(errBody?.message || "Failed to save record");
+      }
 
       toast.success(editingRow ? "Record updated" : "Record added");
       setShowFormModal(false);
       setEditingRow(null);
       fetchTableData();
-    } catch {
-      toast.error("Failed to save record");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save record");
     }
   };
 

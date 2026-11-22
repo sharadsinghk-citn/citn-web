@@ -3,18 +3,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.BACKEND_URL ||
+  process.env.NEXT_PUBLIC_BACKEND_URL ||
+  "http://localhost:5000";
 
 /* =========================
    Helper
 ========================= */
 
 async function getAuthToken(req: NextRequest) {
-  return (
+  const raw =
     req.headers.get("authorization") ||
     (await cookies()).get("token")?.value ||
-    ""
-  );
+    "";
+  if (!raw) return "";
+  return raw.startsWith("Bearer ") ? raw : `Bearer ${raw}`;
 }
 
 /* =========================
