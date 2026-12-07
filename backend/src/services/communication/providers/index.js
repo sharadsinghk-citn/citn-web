@@ -83,9 +83,9 @@ class OpenWaProvider {
   getHeaders() {
     const headers = { "Content-Type": "application/json" };
     if (this.apiKey) {
+      headers["X-API-Key"] = this.apiKey;
       headers["api_key"] = this.apiKey;
       headers["Authorization"] = `Bearer ${this.apiKey}`;
-      headers["X-Api-Key"] = this.apiKey;
     }
     return headers;
   }
@@ -97,7 +97,7 @@ class OpenWaProvider {
 
   /**
    * Harmless preflight health check (never sends messages to recipients).
-   * Queries OpenWA `/getConnectionState` or `/isConnected` / `/health`.
+   * Supports BOTH OpenWA v5 (`GET /health` + `/api/...`) AND OpenWA v4 (`POST /getConnectionState`).
    */
   async checkHealth() {
     if (mockOverrides.OPENWA?.checkHealth) {
@@ -115,6 +115,82 @@ class OpenWaProvider {
     }
 
     try {
+      // 1. Try OpenWA v5 native GET /health endpoint first
+      const v5HealthUrl = this.baseUrl.endsWith("/api")
+        ? `${this.baseUrl.slice(0, -4)}/health`
+        : `${this.baseUrl}/health`;
+
+      const v5Res = await fetchWithTimeout(
+        v5HealthUrl,
+        {
+          method: "GET",
+          headers: this.getHeaders(),
+        },
+        8000
+      );
+
+      if (v5Res.ok && v5Res.json && typeof v5Res.json === "object" && ("connected" in v5Res.json || "session" in v5Res.json)) {
+        const isConnected = Boolean(v5Res.json.connected || v5Res.json.session?.ready);
+        const sessionState = String(
+          v5Res.json.session?.state || v5Res.json.session?.status || (isConnected ? "CONNECTED" : "AUTHENTICATING")
+        ).toUpperCase();
+
+        // Also verify API key validity if OpenWA v5 reports apiKeyConfigured === true
+        if (v5Res.json.capabilities?.apiKeyConfigured) {
+          const authProbeUrl = this.baseUrl.endsWith("/api")
+            ? this.baseUrl
+            : `${this.baseUrl}/api`;
+          const authProbe = await fetchWithTimeout(
+            authProbeUrl,
+            { method: "GET", headers: this.getHeaders() },
+            5000
+          );
+          if (authProbe.status === 401 || authProbe.status === 403) {
+            return {
+              status: CONNECTION_STATES.AUTHENTICATION_ERROR,
+              latencyMs: v5Res.latencyMs + authProbe.latencyMs,
+              errorCode: `HTTP_${authProbe.status}`,
+              errorMessage: "OpenWA rejected OPENWA_API_KEY (X-API-Key mismatch)",
+              metadata: { sessionName: this.sessionName, version: v5Res.json.version },
+            };
+          }
+        }
+
+        if (isConnected) {
+          return {
+            status: CONNECTION_STATES.CONNECTED,
+            latencyMs: v5Res.latencyMs,
+            errorCode: null,
+            errorMessage: null,
+            metadata: {
+              sessionName: this.sessionName,
+              sessionState: "CONNECTED",
+              version: v5Res.json.version || "5.x",
+            },
+          };
+        }
+
+        if (v5Res.json.qr || sessionState.includes("QR") || sessionState.includes("AUTH") || sessionState.includes("UNPAIRED")) {
+          return {
+            status: CONNECTION_STATES.AUTHENTICATION_ERROR,
+            latencyMs: v5Res.latencyMs,
+            errorCode: "QR_SCAN_REQUIRED",
+            errorMessage:
+              "OpenWA server is running, waiting for WhatsApp QR code scan at http://localhost:8002/dashboard/",
+            metadata: { sessionName: this.sessionName, sessionState },
+          };
+        }
+
+        return {
+          status: CONNECTION_STATES.DEGRADED,
+          latencyMs: v5Res.latencyMs,
+          errorCode: `SESSION_${sessionState}`,
+          errorMessage: `OpenWA session starting (${sessionState})`,
+          metadata: { sessionName: this.sessionName, sessionState },
+        };
+      }
+
+      // 2. Fallback to OpenWA v4 Easy API POST /getConnectionState
       const res = await fetchWithTimeout(
         `${this.baseUrl}/getConnectionState`,
         {
@@ -221,24 +297,32 @@ class OpenWaProvider {
     const digits = String(phone).replace(/^\+/, "");
     const chatId = digits.includes("@c.us") ? digits : `${digits}@c.us`;
 
-    try {
-      const res = await fetchWithTimeout(
-        `${this.baseUrl}/sendText`,
-        {
-          method: "POST",
-          headers: {
-            ...this.getHeaders(),
-            "X-Idempotency-Key": idempotencyKey || "",
-          },
-          body: JSON.stringify({
-            args: {
-              to: chatId,
-              content: message,
-            },
-          }),
+    const reqOptions = {
+      method: "POST",
+      headers: {
+        ...this.getHeaders(),
+        "X-Idempotency-Key": idempotencyKey || "",
+      },
+      body: JSON.stringify({
+        to: chatId,
+        content: message,
+        args: {
+          to: chatId,
+          content: message,
         },
-        this.timeoutMs
-      );
+      }),
+    };
+
+    try {
+      // OpenWA v5 mounts Easy API at /api/messages/sendText (and /api/sendText); OpenWA v4 uses /sendText
+      const v5SendUrl = this.baseUrl.endsWith("/api")
+        ? `${this.baseUrl}/messages/sendText`
+        : `${this.baseUrl}/api/messages/sendText`;
+
+      let res = await fetchWithTimeout(v5SendUrl, reqOptions, this.timeoutMs);
+      if (res.status === 404 && !this.baseUrl.endsWith("/api")) {
+        res = await fetchWithTimeout(`${this.baseUrl}/sendText`, reqOptions, this.timeoutMs);
+      }
 
       const rawResponse = res.text?.slice(0, 4000) || "";
 
@@ -287,9 +371,12 @@ class OpenWaProvider {
       }
 
       const msgId =
-        typeof res.json?.response === "string"
-          ? res.json.response
-          : res.json?.response?.id || res.json?.id || null;
+        typeof res.json?.data === "string"
+          ? res.json.data
+          : res.json?.data?.id ||
+            (typeof res.json?.response === "string"
+              ? res.json.response
+              : res.json?.response?.id || res.json?.id || null);
 
       return {
         outcome: "ACCEPTED",
