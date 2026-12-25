@@ -209,7 +209,9 @@ export default function AboutPage() {
       <SectionSlot anchor="instagram" placement="after" />
 
       <SectionSlot anchor="cta" placement="before" />
-      <DarkCTA />
+      <div className="pt-12 md:pt-16">
+        <DarkCTA />
+      </div>
       <SectionSlot anchor="cta" placement="after" />
 
       <SectionSlot anchor="footer" placement="before" />
