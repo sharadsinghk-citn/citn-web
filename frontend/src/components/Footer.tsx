@@ -16,7 +16,7 @@ export default function Footer() {
   }
 
   return (
-    <footer className="border-t-4 border-orange-500 bg-[#171717] text-white">
+    <footer className="citn-public-footer relative border-t-4 border-orange-500 bg-[#171717] text-white">
       <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-4">
           <div className="col-span-2 md:col-span-1">

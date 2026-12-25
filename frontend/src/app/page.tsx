@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import HomeBannerSlider from "@/components/HomeBannerSlider";
+import ChristmasBannerCarousel from "@/components/christmas/ChristmasBannerCarousel";
+import { isChristmasBannersActive } from "@/components/christmas/christmas-config";
 import CourseShowcase from "@/components/CourseShowcase";
 import DarkCTA from "@/components/DarkCTA";
 import StatCounter from "@/components/StatCounter";
@@ -59,7 +61,11 @@ export default function Home() {
       </section>
 
       <SectionSlot anchor="hero" placement="before" />
-      <HomeBannerSlider />
+      {isChristmasBannersActive() ? (
+        <ChristmasBannerCarousel />
+      ) : (
+        <HomeBannerSlider />
+      )}
       <SectionSlot anchor="hero" placement="after" />
 
       <SectionSlot anchor="intro" placement="before" />
@@ -148,10 +154,10 @@ export default function Home() {
                   {step.n}
                 </span>
                 <div className="relative flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center border border-orange-200 bg-orange-50 text-orange-700">
+                  <span className="citn-step-icon flex h-10 w-10 items-center justify-center border border-orange-200 bg-orange-50 text-orange-700">
                     <step.icon size={18} />
                   </span>
-                  <span className="text-sm font-semibold text-orange-700">{step.n}</span>
+                  <span className="citn-step-num text-sm font-semibold text-orange-700">{step.n}</span>
                 </div>
                 <h3 className="relative mt-5 text-lg font-semibold text-neutral-950">{step.title}</h3>
                 <p className="relative mt-2 text-sm leading-relaxed text-neutral-500">{step.body}</p>

@@ -18,9 +18,9 @@ import {
   Award,
   ClipboardCheck,
   Images,
-  Youtube,
   MessageSquareShare,
 } from "lucide-react";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
 const menuItems = [
   {
@@ -151,6 +151,7 @@ export default function Sidebar() {
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href);
+  const xmas = isDecorationsActive();
 
   return (
     <aside
@@ -160,13 +161,17 @@ export default function Sidebar() {
     >
       <div className="flex items-center justify-between border-b border-border px-3 py-3">
         {!collapsed && (
-          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">
+          <span
+            className={`text-xs font-semibold uppercase tracking-[0.16em] ${
+              xmas ? "text-[#C8102E]" : "text-stone-400"
+            }`}
+          >
             Menu
           </span>
         )}
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="rounded-lg p-1.5 hover:bg-stone-100"
+          className="rounded-lg p-1.5 hover:bg-rose-50 hover:text-[#C8102E]"
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
@@ -189,7 +194,11 @@ export default function Sidebar() {
                 }}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                   active
-                    ? "bg-ink text-white"
+                    ? xmas
+                      ? "bg-[#C8102E] text-white shadow-[0_6px_16px_-6px_rgba(200,16,46,0.45)]"
+                      : "bg-ink text-white"
+                    : xmas
+                    ? "text-stone-600 hover:bg-rose-50/70 hover:text-[#8F1025]"
                     : "text-stone-600 hover:bg-cream hover:text-ink"
                 }`}
               >
@@ -215,7 +224,11 @@ export default function Sidebar() {
                       onClick={() => router.push(sub.href)}
                       className={`w-full rounded-lg px-3 py-2 text-left text-sm transition ${
                         pathname === sub.href
-                          ? "bg-amber-50 font-medium text-amber-800"
+                          ? xmas
+                            ? "bg-rose-50 font-medium text-[#C8102E]"
+                            : "bg-amber-50 font-medium text-amber-800"
+                          : xmas
+                          ? "text-stone-500 hover:bg-rose-50/50 hover:text-[#8F1025]"
                           : "text-stone-500 hover:bg-cream"
                       }`}
                     >
@@ -230,20 +243,36 @@ export default function Sidebar() {
       </nav>
 
       {!collapsed && (
-        <div className="space-y-2 border-t border-border bg-cream/60 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">
+        <div
+          className={`space-y-2 border-t border-border p-3 ${
+            xmas ? "bg-rose-50/40" : "bg-cream/60"
+          }`}
+        >
+          <div
+            className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${
+              xmas ? "text-[#8F1025]" : "text-stone-400"
+            }`}
+          >
             Quick actions
           </div>
           <button
             onClick={() => router.push("/admin/students/add")}
-            className="flex w-full items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 hover:bg-amber-100"
+            className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${
+              xmas
+                ? "bg-[#C8102E] text-white shadow-sm hover:bg-[#8F1025]"
+                : "bg-amber-50 text-amber-800 hover:bg-amber-100"
+            }`}
           >
             <GraduationCap size={14} />
             New student
           </button>
           <button
             onClick={() => router.push("/admin/fees")}
-            className="flex w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 hover:bg-emerald-100"
+            className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${
+              xmas
+                ? "border border-rose-200 bg-white text-[#C8102E] hover:bg-rose-50"
+                : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+            }`}
           >
             <Banknote size={14} />
             Collect fee

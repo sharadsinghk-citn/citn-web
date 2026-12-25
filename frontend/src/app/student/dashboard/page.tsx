@@ -51,6 +51,7 @@ import {
   PieChart,
   CalendarDays
 } from "lucide-react";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
 interface StudentProfile {
   StudentId: number;
@@ -424,6 +425,8 @@ const fetchFeeHistory = async () => {
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 }).format(amount);
 
+  const xmas = isDecorationsActive();
+
   if (loading) {
     return <DashboardSkeleton />;
   }
@@ -431,7 +434,11 @@ const fetchFeeHistory = async () => {
   if (error && !profile) {
     return (
       <motion.div
-        className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 text-gray-900"
+        className={`min-h-screen text-gray-900 ${
+          xmas
+            ? "bg-gradient-to-br from-rose-50 via-[#F8FAFC] to-red-50/70"
+            : "bg-gradient-to-br from-amber-50 to-orange-50"
+        }`}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.8 }}
@@ -452,7 +459,11 @@ const fetchFeeHistory = async () => {
                 <div className="space-y-3">
                   <Button
                     onClick={fetchDashboardData}
-                    className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-lg hover:shadow-xl transition-all duration-200"
+                    className={`w-full text-white shadow-lg hover:shadow-xl transition-all duration-200 ${
+                      xmas
+                        ? "bg-gradient-to-r from-[#C8102E] to-[#8F1025] hover:from-[#A30B24] hover:to-[#740B1D]"
+                        : "bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
+                    }`}
                   >
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Try Again
@@ -468,7 +479,7 @@ const fetchFeeHistory = async () => {
 
   return (
     <motion.div
-      className="min-h-screen bg-cream text-ink"
+      className={`min-h-screen text-ink ${xmas ? "bg-[#F8FAFC]" : "bg-cream"}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.8 }}
@@ -485,16 +496,23 @@ const fetchFeeHistory = async () => {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">
-                Welcome back, <span className="text-amber-600">{profile?.StudentFirstName}!</span>
+                Welcome back,{" "}
+                <span className={xmas ? "text-[#C8102E]" : "text-amber-600"}>
+                  {profile?.StudentFirstName}!
+                </span>
               </h1>
               <p className="text-gray-600 mt-2">
-                Here's your academic overview and progress summary
+                Here&apos;s your academic overview and progress summary
               </p>
             </div>
             <div className="flex items-center space-x-3">
              
               <Button 
-                className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white"
+                className={
+                  xmas
+                    ? "bg-gradient-to-r from-[#C8102E] to-[#8F1025] hover:from-[#A30B24] hover:to-[#740B1D] text-white shadow-sm"
+                    : "bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white"
+                }
                 onClick={fetchDashboardData}
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
@@ -512,7 +530,14 @@ const fetchFeeHistory = async () => {
             animate={{ x: 0, opacity: 1 }}
             className={`lg:col-span-1 ${isSidebarCollapsed ? 'lg:col-span-1' : ''}`}
           >
-            <Card className="border-0 shadow-lg rounded-2xl bg-white/80 backdrop-blur-sm sticky top-24">
+            <Card
+              className={`relative overflow-hidden shadow-lg rounded-2xl bg-white/90 backdrop-blur-sm sticky top-24 ${
+                xmas ? "border border-rose-100/90" : "border-0"
+              }`}
+            >
+              {xmas && (
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#8F1025] via-[#C8102E] to-[#E6B75A]" />
+              )}
               <CardContent className="p-6">
                 {/* Profile Summary */}
                 <div className="flex flex-col items-center mb-8">
@@ -525,7 +550,13 @@ const fetchFeeHistory = async () => {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="h-full w-full flex items-center justify-center text-2xl font-bold text-white bg-gradient-to-br from-amber-500 to-orange-500">
+                        <div
+                          className={`h-full w-full flex items-center justify-center text-2xl font-bold text-white ${
+                            xmas
+                              ? "bg-gradient-to-br from-[#C8102E] to-[#8F1025]"
+                              : "bg-gradient-to-br from-amber-500 to-orange-500"
+                          }`}
+                        >
                           {profile?.StudentFirstName?.charAt(0) || "S"}
                           {profile?.StudentLastName?.charAt(0) || ""}
                         </div>
@@ -539,7 +570,13 @@ const fetchFeeHistory = async () => {
                     {profile?.StudentFirstName} {profile?.StudentLastName}
                   </h3>
                   <p className="text-sm text-gray-600">{profile?.CourseName}</p>
-                  <Badge className="mt-2 bg-amber-100 text-amber-800 hover:bg-amber-100">
+                  <Badge
+                    className={
+                      xmas
+                        ? "mt-2 bg-rose-50 text-[#C8102E] border border-rose-200 hover:bg-rose-50"
+                        : "mt-2 bg-amber-100 text-amber-800 hover:bg-amber-100"
+                    }
+                  >
                     ID: {profile?.RegistrationNumber || "—"}
                   </Badge>
                 </div>
@@ -561,8 +598,12 @@ const fetchFeeHistory = async () => {
                         whileTap={{ scale: 0.98 }}
                         onClick={() => handleTabChange(item.id as any)}
                         className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300 group ${activeTab === item.id
-                            ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg"
-                            : "text-gray-700 hover:bg-amber-50 hover:text-amber-600 hover:shadow-md"
+                            ? xmas
+                              ? "bg-gradient-to-r from-[#C8102E] to-[#8F1025] text-white shadow-[0_8px_20px_-6px_rgba(200,16,46,0.45)]"
+                              : "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg"
+                            : xmas
+                              ? "text-gray-700 hover:bg-rose-50 hover:text-[#C8102E] hover:shadow-sm"
+                              : "text-gray-700 hover:bg-amber-50 hover:text-amber-600 hover:shadow-md"
                           }`}
                       >
                         <div className="flex items-center space-x-3">
@@ -572,7 +613,9 @@ const fetchFeeHistory = async () => {
                         {item.count !== null && (
                           <Badge className={`px-2 py-0.5 text-xs ${activeTab === item.id
                               ? 'bg-white/20 text-white'
-                              : 'bg-amber-100 text-amber-800'
+                              : xmas
+                                ? 'bg-rose-50 text-[#C8102E] border border-rose-100'
+                                : 'bg-amber-100 text-amber-800'
                             }`}>
                             {item.count}
                           </Badge>
@@ -672,6 +715,7 @@ function OverviewTab({
   formatCurrency,
 }: any) {
   const router = useRouter();
+  const xmas = isDecorationsActive();
 
   const paymentProgress =
     stats.totalFee > 0
@@ -721,23 +765,21 @@ function OverviewTab({
       {/* Recent Activity Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Recent Courses */}
-        <Card className="border-0 shadow-lg rounded-2xl bg-white/80 backdrop-blur-sm">
+        <Card
+          className={`shadow-lg rounded-2xl bg-white/90 backdrop-blur-sm ${
+            xmas ? "border border-rose-100/90" : "border-0"
+          }`}
+        >
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <BookOpen className="h-5 w-5 text-amber-600" />
+                <BookOpen
+                  className={`h-5 w-5 ${
+                    xmas ? "text-[#C8102E]" : "text-amber-600"
+                  }`}
+                />
                 <span className="text-lg">Recent Courses</span>
               </div>
-            {/* 
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                onClick={() => router.push('/student/dashboard?tab=courses')}
-              >
-                View all
-              </Button>
-            */}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -761,23 +803,17 @@ function OverviewTab({
         </Card>
 
         {/* Recent Payments */}
-        <Card className="border-0 shadow-lg rounded-2xl bg-white/80 backdrop-blur-sm">
+        <Card
+          className={`shadow-lg rounded-2xl bg-white/90 backdrop-blur-sm ${
+            xmas ? "border border-rose-100/90" : "border-0"
+          }`}
+        >
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <CreditCard className="h-5 w-5 text-green-600" />
                 <span className="text-lg">Recent Payments</span>
               </div>
-             {/* 
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-green-600 hover:text-green-700 hover:bg-green-50"
-                onClick={() => router.push('/student/dashboard?tab=fees')}
-              >
-                View all
-              </Button>
-             */}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -804,24 +840,45 @@ function OverviewTab({
 
       {/* Upcoming Exams */}
       {markHistory.length > 0 && (
-        <Card className="border-0 shadow-lg rounded-2xl bg-white/80 backdrop-blur-sm">
+        <Card
+          className={`shadow-lg rounded-2xl bg-white/90 backdrop-blur-sm ${
+            xmas ? "border border-rose-100/90" : "border-0"
+          }`}
+        >
           <CardHeader>
             <CardTitle className="flex items-center space-x-2">
-              <Calendar className="h-5 w-5 text-purple-600" />
+              <Calendar
+                className={`h-5 w-5 ${
+                  xmas ? "text-[#C8102E]" : "text-purple-600"
+                }`}
+              />
               <span>Upcoming Exams</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
               {markHistory.slice(0, 2).map((exam: any) => (
-                <div key={exam.MarksId} className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-purple-50 to-pink-50">
+                <div
+                  key={exam.MarksId}
+                  className={`flex items-center justify-between p-4 rounded-xl ${
+                    xmas
+                      ? "bg-gradient-to-r from-rose-50 to-red-50/70 border border-rose-100"
+                      : "bg-gradient-to-r from-purple-50 to-pink-50"
+                  }`}
+                >
                   <div>
                     <h4 className="font-semibold text-gray-900">{exam.ExamName}</h4>
                     <p className="text-sm text-gray-600">{exam.CourseName}</p>
                   </div>
                   <div className="text-right">
                     <div className="text-sm text-gray-600">Expected</div>
-                    <div className="text-lg font-bold text-purple-600">{exam.Percentage}%</div>
+                    <div
+                      className={`text-lg font-bold ${
+                        xmas ? "text-[#C8102E]" : "text-purple-600"
+                      }`}
+                    >
+                      {exam.Percentage}%
+                    </div>
                   </div>
                 </div>
               ))}
@@ -844,23 +901,46 @@ interface StatCardProps {
 }
 
 function StatCard({ title, value, change, icon: Icon, color, progress }: StatCardProps) {
-  const colorClasses = {
-    amber: 'from-amber-500 to-orange-500',
-    green: 'from-green-500 to-emerald-500',
-    purple: 'from-purple-500 to-pink-500',
-    orange: 'from-orange-500 to-red-500',
-    blue: 'from-blue-500 to-cyan-500',
-    red: 'from-red-500 to-pink-500'
-  };
+  const xmas = isDecorationsActive();
+  const colorClasses = xmas
+    ? {
+        amber: 'from-[#C8102E] to-[#8F1025]',
+        green: 'from-emerald-600 to-emerald-500',
+        purple: 'from-[#8F1025] to-[#C8102E]',
+        orange: 'from-[#C8102E] to-amber-500',
+        blue: 'from-[#C8102E] to-[#8F1025]',
+        red: 'from-[#C8102E] to-rose-600',
+      }
+    : {
+        amber: 'from-amber-500 to-orange-500',
+        green: 'from-green-500 to-emerald-500',
+        purple: 'from-purple-500 to-pink-500',
+        orange: 'from-orange-500 to-red-500',
+        blue: 'from-blue-500 to-cyan-500',
+        red: 'from-red-500 to-pink-500',
+      };
 
   return (
-    <Card className="border-0 shadow-lg rounded-2xl hover:shadow-xl transition-all duration-300 bg-white/80 backdrop-blur-sm overflow-hidden">
+    <Card
+      className={`relative shadow-lg rounded-2xl hover:shadow-xl transition-all duration-300 bg-white/90 backdrop-blur-sm overflow-hidden ${
+        xmas ? "border border-rose-100/90" : "border-0"
+      }`}
+    >
+      {xmas && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-[#8F1025] via-[#C8102E] to-[#E6B75A]" />
+      )}
       <CardContent className="p-6">
         <div className="flex items-start justify-between mb-4">
           <div className={`p-3 rounded-xl bg-gradient-to-br ${colorClasses[color]} shadow-md`}>
             <Icon className="h-6 w-6 text-white" />
           </div>
-          <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100">
+          <Badge
+            className={
+              xmas
+                ? "bg-rose-50 text-[#C8102E] border border-rose-100 hover:bg-rose-50"
+                : "bg-gray-100 text-gray-700 hover:bg-gray-100"
+            }
+          >
             +{progress}%
           </Badge>
         </div>
@@ -890,18 +970,34 @@ function StatCard({ title, value, change, icon: Icon, color, progress }: StatCar
 
 // Enhanced Course Card Component
 function CourseCard({ course, formatDate, delay = 0 }: any) {
+  const xmas = isDecorationsActive();
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: delay / 1000 }}
-      className="flex items-center p-4 rounded-xl border border-gray-200 hover:border-amber-200 hover:shadow-md transition-all duration-300 bg-white group cursor-pointer"
+      className={`flex items-center p-4 rounded-xl border border-gray-200 hover:shadow-md transition-all duration-300 bg-white group cursor-pointer ${
+        xmas ? "hover:border-rose-200" : "hover:border-amber-200"
+      }`}
     >
-      <div className="p-3 rounded-lg bg-gradient-to-br from-amber-50 to-orange-50 group-hover:from-amber-100 group-hover:to-orange-100 transition-all duration-300">
-        <BookOpen className="h-5 w-5 text-amber-600" />
+      <div
+        className={`p-3 rounded-lg transition-all duration-300 ${
+          xmas
+            ? "bg-gradient-to-br from-rose-50 to-red-50 group-hover:from-rose-100 group-hover:to-red-100"
+            : "bg-gradient-to-br from-amber-50 to-orange-50 group-hover:from-amber-100 group-hover:to-orange-100"
+        }`}
+      >
+        <BookOpen
+          className={`h-5 w-5 ${xmas ? "text-[#C8102E]" : "text-amber-600"}`}
+        />
       </div>
       <div className="flex-1 ml-4">
-        <h4 className="font-semibold text-gray-900 group-hover:text-amber-700 transition-colors">
+        <h4
+          className={`font-semibold text-gray-900 transition-colors ${
+            xmas ? "group-hover:text-[#C8102E]" : "group-hover:text-amber-700"
+          }`}
+        >
           {course.CourseName}
         </h4>
         <div className="flex items-center text-sm text-gray-600 mt-1">
@@ -915,7 +1011,11 @@ function CourseCard({ course, formatDate, delay = 0 }: any) {
       <Badge className={`ml-2 ${course.Status === "Active" ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
         {course.Status}
       </Badge>
-      <ChevronRight className="h-5 w-5 text-gray-400 ml-3 group-hover:text-amber-600 transition-colors" />
+      <ChevronRight
+        className={`h-5 w-5 text-gray-400 ml-3 transition-colors ${
+          xmas ? "group-hover:text-[#C8102E]" : "group-hover:text-amber-600"
+        }`}
+      />
     </motion.div>
   );
 }
@@ -954,10 +1054,20 @@ function FeeCard({ fee, formatDate, formatCurrency, delay = 0 }: any) {
 
 // Empty State Component
 function EmptyState({ icon: Icon, title, description }: any) {
+  const xmas = isDecorationsActive();
+
   return (
     <div className="text-center py-8">
-      <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 bg-gradient-to-br from-amber-50 to-orange-50">
-        <Icon className="h-8 w-8 text-amber-600" />
+      <div
+        className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${
+          xmas
+            ? "bg-gradient-to-br from-rose-50 to-red-50 ring-1 ring-rose-100"
+            : "bg-gradient-to-br from-amber-50 to-orange-50"
+        }`}
+      >
+        <Icon
+          className={`h-8 w-8 ${xmas ? "text-[#C8102E]" : "text-amber-600"}`}
+        />
       </div>
       <p className="font-semibold text-gray-900 mb-1">{title}</p>
       <p className="text-sm text-gray-600">{description}</p>
@@ -967,6 +1077,8 @@ function EmptyState({ icon: Icon, title, description }: any) {
 
 // Courses Tab Component
 function CoursesTab({ courses, formatDate }: any) {
+  const xmas = isDecorationsActive();
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -994,11 +1106,29 @@ function CoursesTab({ courses, formatDate }: any) {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {courses.map((course: any) => (
-            <Card key={course.CourseId} className="border-0 shadow-lg rounded-2xl hover:shadow-xl transition-all duration-300 bg-white/80 backdrop-blur-sm overflow-hidden">
+            <Card
+              key={course.CourseId}
+              className={`relative shadow-lg rounded-2xl hover:shadow-xl transition-all duration-300 bg-white/90 backdrop-blur-sm overflow-hidden ${
+                xmas ? "border border-rose-100/90" : "border-0"
+              }`}
+            >
+              {xmas && (
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-[#8F1025] via-[#C8102E] to-[#E6B75A]" />
+              )}
               <CardContent className="p-6">
                 <div className="flex items-start justify-between mb-4">
-                  <div className="p-3 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50">
-                    <BookOpen className="h-6 w-6 text-amber-600" />
+                  <div
+                    className={`p-3 rounded-xl ${
+                      xmas
+                        ? "bg-gradient-to-br from-rose-50 to-red-50 ring-1 ring-rose-100"
+                        : "bg-gradient-to-br from-amber-50 to-orange-50"
+                    }`}
+                  >
+                    <BookOpen
+                      className={`h-6 w-6 ${
+                        xmas ? "text-[#C8102E]" : "text-amber-600"
+                      }`}
+                    />
                   </div>
                   <Badge className={`${course.Status === "Active" ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
                     {course.Status}
@@ -1009,7 +1139,11 @@ function CoursesTab({ courses, formatDate }: any) {
                 
                 <div className="space-y-3 mb-6">
                   <div className="flex items-center text-sm text-gray-600">
-                    <Calendar className="h-4 w-4 mr-2 text-amber-600" />
+                    <Calendar
+                      className={`h-4 w-4 mr-2 ${
+                        xmas ? "text-[#C8102E]" : "text-amber-600"
+                      }`}
+                    />
                     <span>Duration: {course.CourseDuration} months</span>
                   </div>
                   <div className="flex items-center text-sm text-gray-600">
@@ -1018,17 +1152,6 @@ function CoursesTab({ courses, formatDate }: any) {
                   </div>
                 
                 </div>
-                
-              {/*  <div className="flex space-x-3">
-                  <Button variant="outline" className="flex-1 border-amber-200 text-amber-700 hover:bg-amber-50">
-                    <Eye className="h-4 w-4 mr-2" />
-                    View Details
-                  </Button>
-                  <Button variant="outline" className="flex-1 border-blue-200 text-blue-700 hover:bg-blue-50">
-                    <FileText className="h-4 w-4 mr-2" />
-                    Syllabus
-                  </Button>
-                </div>*/}
               </CardContent>
             </Card>
           ))}
@@ -1040,8 +1163,8 @@ function CoursesTab({ courses, formatDate }: any) {
 
 // Fees Tab Component
 function FeesTab({ feeHistory, stats, formatDate, formatCurrency }: any) {
+  const xmas = isDecorationsActive();
   const pendingFees = feeHistory.filter((f: any) => f.Status === "Pending");
-  const paidFees = feeHistory.filter((f: any) => f.Status === "Paid");
 
   return (
     <motion.div
@@ -1060,11 +1183,29 @@ function FeesTab({ feeHistory, stats, formatDate, formatCurrency }: any) {
 
       {/* Fee Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-blue-50 to-cyan-50">
+        <Card
+          className={`border-0 shadow-lg rounded-2xl ${
+            xmas
+              ? "bg-gradient-to-br from-rose-50 to-red-50/70 ring-1 ring-rose-100"
+              : "bg-gradient-to-br from-blue-50 to-cyan-50"
+          }`}
+        >
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-4">
-              <DollarSign className="h-8 w-8 text-blue-600" />
-              <Badge className="bg-blue-100 text-blue-800">Total</Badge>
+              <DollarSign
+                className={`h-8 w-8 ${
+                  xmas ? "text-[#C8102E]" : "text-blue-600"
+                }`}
+              />
+              <Badge
+                className={
+                  xmas
+                    ? "bg-rose-100 text-[#8F1025]"
+                    : "bg-blue-100 text-blue-800"
+                }
+              >
+                Total
+              </Badge>
             </div>
             <h3 className="text-2xl font-bold text-gray-900 mb-1">{formatCurrency(stats.totalFee)}</h3>
             <p className="text-sm text-gray-600">Total Course Fee</p>
@@ -1095,7 +1236,11 @@ function FeesTab({ feeHistory, stats, formatDate, formatCurrency }: any) {
       </div>
 
       {/* Payment Progress */}
-      <Card className="border-0 shadow-lg rounded-2xl bg-white/80 backdrop-blur-sm">
+      <Card
+        className={`shadow-lg rounded-2xl bg-white/90 backdrop-blur-sm ${
+          xmas ? "border border-rose-100/90" : "border-0"
+        }`}
+      >
         <CardHeader>
           <CardTitle>Payment Progress</CardTitle>
         </CardHeader>
@@ -1117,7 +1262,7 @@ function FeesTab({ feeHistory, stats, formatDate, formatCurrency }: any) {
                   ? Math.round((stats.totalPaid / stats.totalFee) * 100)
                   : 0
               }
-              className="h-3"
+              className={`h-3 ${xmas ? "bg-rose-100 [&>div]:bg-[#C8102E]" : ""}`}
             />
 
             <div className="flex justify-between text-sm text-gray-600">
@@ -1208,6 +1353,8 @@ function FeesTab({ feeHistory, stats, formatDate, formatCurrency }: any) {
 
 // Marks Tab Component
 function MarksTab({ markHistory, formatDate }: any) {
+  const xmas = isDecorationsActive();
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -1227,12 +1374,22 @@ function MarksTab({ markHistory, formatDate }: any) {
 
       {/* Overall Performance */}
       {markHistory.length > 0 && (
-        <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-purple-50 to-pink-50">
+        <Card
+          className={`border-0 shadow-lg rounded-2xl ${
+            xmas
+              ? "bg-gradient-to-br from-rose-50 to-red-50/70 ring-1 ring-rose-100"
+              : "bg-gradient-to-br from-purple-50 to-pink-50"
+          }`}
+        >
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Overall Performance</h3>
-                <div className="text-4xl font-bold text-purple-600 mb-1">
+                <div
+                  className={`text-4xl font-bold mb-1 ${
+                    xmas ? "text-[#C8102E]" : "text-purple-600"
+                  }`}
+                >
                   {Math.round(markHistory.reduce((acc: number, mark: any) => acc + mark.Percentage, 0) / markHistory.length)}%
                 </div>
                 <p className="text-sm text-gray-600">Average across all exams</p>
@@ -1257,11 +1414,29 @@ function MarksTab({ markHistory, formatDate }: any) {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {markHistory.map((mark: any) => (
-            <Card key={mark.MarksId} className="border-0 shadow-lg rounded-2xl hover:shadow-xl transition-all duration-300 bg-white/80 backdrop-blur-sm">
+            <Card
+              key={mark.MarksId}
+              className={`relative overflow-hidden shadow-lg rounded-2xl hover:shadow-xl transition-all duration-300 bg-white/90 backdrop-blur-sm ${
+                xmas ? "border border-rose-100/90" : "border-0"
+              }`}
+            >
+              {xmas && (
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-[#8F1025] via-[#C8102E] to-[#E6B75A]" />
+              )}
               <CardContent className="p-6">
                 <div className="flex items-start justify-between mb-4">
-                  <div className="p-3 rounded-xl bg-gradient-to-br from-purple-50 to-pink-50">
-                    <Award className="h-6 w-6 text-purple-600" />
+                  <div
+                    className={`p-3 rounded-xl ${
+                      xmas
+                        ? "bg-gradient-to-br from-rose-50 to-red-50 ring-1 ring-rose-100"
+                        : "bg-gradient-to-br from-purple-50 to-pink-50"
+                    }`}
+                  >
+                    <Award
+                      className={`h-6 w-6 ${
+                        xmas ? "text-[#C8102E]" : "text-purple-600"
+                      }`}
+                    />
                   </div>
                   <Badge className={`
                     ${mark.Grade === 'A' || mark.Grade === 'A+' ?
@@ -1356,6 +1531,7 @@ function MarksTab({ markHistory, formatDate }: any) {
 const IMAGE_CERTIFICATE_TYPES = ["diploma_with_image", "certificate_with_image"];
 
 function CertificatesTab({ certificates, formatDate }: any) {
+  const xmas = isDecorationsActive();
   certificates = (certificates || []).filter((c: any) =>
     IMAGE_CERTIFICATE_TYPES.includes(c.CertificateType)
   );
@@ -1416,10 +1592,23 @@ function CertificatesTab({ certificates, formatDate }: any) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
             >
-              <Card className="border-0 shadow-lg rounded-2xl bg-white/80 backdrop-blur-sm h-full">
+              <Card
+                className={`relative overflow-hidden shadow-lg rounded-2xl bg-white/90 backdrop-blur-sm h-full ${
+                  xmas ? "border border-rose-100/90" : "border-0"
+                }`}
+              >
+                {xmas && (
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-[#8F1025] via-[#C8102E] to-[#E6B75A]" />
+                )}
                 <CardContent className="p-6 flex flex-col h-full">
                   <div className="flex items-start justify-between mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg">
+                    <div
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-lg ${
+                        xmas
+                          ? "bg-gradient-to-br from-[#C8102E] to-[#8F1025]"
+                          : "bg-gradient-to-br from-amber-500 to-orange-500"
+                      }`}
+                    >
                       <Award className="h-6 w-6 text-white" />
                     </div>
                     <Badge
@@ -1441,9 +1630,19 @@ function CertificatesTab({ certificates, formatDate }: any) {
                     {cert.Grade ? ` • Grade ${cert.Grade}` : ""}
                   </p>
 
-                  <div className="bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-4">
+                  <div
+                    className={`rounded-lg px-3 py-2 mb-4 border ${
+                      xmas
+                        ? "bg-rose-50/80 border-rose-100"
+                        : "bg-amber-50 border-amber-100"
+                    }`}
+                  >
                     <p className="text-xs text-gray-500">Certificate ID</p>
-                    <p className="font-mono text-sm font-semibold text-amber-700">
+                    <p
+                      className={`font-mono text-sm font-semibold ${
+                        xmas ? "text-[#C8102E]" : "text-amber-700"
+                      }`}
+                    >
                       {cert.CertificateNumber}
                     </p>
                   </div>
@@ -1458,13 +1657,21 @@ function CertificatesTab({ certificates, formatDate }: any) {
                   <div className="mt-auto flex gap-2">
                     <Button
                       variant="outline"
-                      className="flex-1"
+                      className={
+                        xmas
+                          ? "flex-1 border-rose-200 text-[#8F1025] hover:bg-rose-50"
+                          : "flex-1"
+                      }
                       onClick={() => viewCertificate(cert)}
                     >
                       <Eye className="h-4 w-4 mr-2" /> View
                     </Button>
                     <Button
-                      className="flex-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white"
+                      className={
+                        xmas
+                          ? "flex-1 bg-gradient-to-r from-[#C8102E] to-[#8F1025] hover:from-[#A30B24] hover:to-[#740B1D] text-white"
+                          : "flex-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white"
+                      }
                       onClick={() => downloadCertificate(cert)}
                     >
                       <Download className="h-4 w-4 mr-2" /> Download
@@ -1481,8 +1688,17 @@ function CertificatesTab({ certificates, formatDate }: any) {
 }
 
 function DashboardSkeleton() {
+  const xmas = isDecorationsActive();
+  const skelClass = xmas ? "bg-rose-100/80" : "bg-amber-100";
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50">
+    <div
+      className={`min-h-screen ${
+        xmas
+          ? "bg-gradient-to-br from-rose-50/70 via-[#F8FAFC] to-red-50/60"
+          : "bg-gradient-to-br from-amber-50 to-orange-50"
+      }`}
+    >
       
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -1490,10 +1706,10 @@ function DashboardSkeleton() {
         <div className="mb-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-3">
-              <Skeleton className="h-8 w-64 bg-amber-100" />
-              <Skeleton className="h-4 w-48 bg-amber-100" />
+              <Skeleton className={`h-8 w-64 ${skelClass}`} />
+              <Skeleton className={`h-4 w-48 ${skelClass}`} />
             </div>
-            <Skeleton className="h-10 w-32 bg-amber-100 rounded-lg" />
+            <Skeleton className={`h-10 w-32 ${skelClass} rounded-lg`} />
           </div>
         </div>
 
@@ -1504,16 +1720,16 @@ function DashboardSkeleton() {
               <CardContent className="p-6">
                 {/* Profile Skeleton */}
                 <div className="flex flex-col items-center mb-8">
-                  <Skeleton className="h-24 w-24 rounded-2xl mb-4 bg-amber-100" />
-                  <Skeleton className="h-6 w-32 mb-2 bg-amber-100" />
-                  <Skeleton className="h-4 w-24 mb-2 bg-amber-100" />
-                  <Skeleton className="h-6 w-20 bg-amber-100 rounded-full" />
+                  <Skeleton className={`h-24 w-24 rounded-2xl mb-4 ${skelClass}`} />
+                  <Skeleton className={`h-6 w-32 mb-2 ${skelClass}`} />
+                  <Skeleton className={`h-4 w-24 mb-2 ${skelClass}`} />
+                  <Skeleton className={`h-6 w-20 ${skelClass} rounded-full`} />
                 </div>
 
                 {/* Navigation Skeleton */}
                 <div className="space-y-2">
                   {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <Skeleton key={i} className="h-12 w-full rounded-xl bg-amber-100" />
+                    <Skeleton key={i} className={`h-12 w-full rounded-xl ${skelClass}`} />
                   ))}
                 </div>
               </CardContent>
@@ -1528,16 +1744,16 @@ function DashboardSkeleton() {
                 <Card key={i} className="border-0 rounded-2xl bg-white/80">
                   <CardContent className="p-6">
                     <div className="flex items-start justify-between mb-4">
-                      <Skeleton className="h-12 w-12 rounded-xl bg-amber-100" />
-                      <Skeleton className="h-6 w-12 rounded-full bg-amber-100" />
+                      <Skeleton className={`h-12 w-12 rounded-xl ${skelClass}`} />
+                      <Skeleton className={`h-6 w-12 rounded-full ${skelClass}`} />
                     </div>
-                    <Skeleton className="h-8 w-20 mb-2 bg-amber-100" />
-                    <Skeleton className="h-4 w-32 mb-4 bg-amber-100" />
+                    <Skeleton className={`h-8 w-20 mb-2 ${skelClass}`} />
+                    <Skeleton className={`h-4 w-32 mb-4 ${skelClass}`} />
                     <div className="space-y-2">
-                      <Skeleton className="h-2 w-full bg-amber-100 rounded-full" />
+                      <Skeleton className={`h-2 w-full ${skelClass} rounded-full`} />
                       <div className="flex justify-between">
-                        <Skeleton className="h-3 w-16 bg-amber-100" />
-                        <Skeleton className="h-3 w-8 bg-amber-100" />
+                        <Skeleton className={`h-3 w-16 ${skelClass}`} />
+                        <Skeleton className={`h-3 w-8 ${skelClass}`} />
                       </div>
                     </div>
                   </CardContent>
@@ -1552,21 +1768,21 @@ function DashboardSkeleton() {
                   <CardHeader>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2">
-                        <Skeleton className="h-5 w-5 bg-amber-100" />
-                        <Skeleton className="h-5 w-24 bg-amber-100" />
+                        <Skeleton className={`h-5 w-5 ${skelClass}`} />
+                        <Skeleton className={`h-5 w-24 ${skelClass}`} />
                       </div>
-                      <Skeleton className="h-8 w-16 bg-amber-100 rounded-lg" />
+                      <Skeleton className={`h-8 w-16 ${skelClass} rounded-lg`} />
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {[1, 2, 3].map((j) => (
                       <div key={j} className="flex items-center p-4">
-                        <Skeleton className="h-12 w-12 rounded-lg bg-amber-100" />
+                        <Skeleton className={`h-12 w-12 rounded-lg ${skelClass}`} />
                         <div className="ml-4 flex-1 space-y-2">
-                          <Skeleton className="h-4 w-32 bg-amber-100" />
-                          <Skeleton className="h-3 w-24 bg-amber-100" />
+                          <Skeleton className={`h-4 w-32 ${skelClass}`} />
+                          <Skeleton className={`h-3 w-24 ${skelClass}`} />
                         </div>
-                        <Skeleton className="h-6 w-16 bg-amber-100 rounded-full" />
+                        <Skeleton className={`h-6 w-16 ${skelClass} rounded-full`} />
                       </div>
                     ))}
                   </CardContent>

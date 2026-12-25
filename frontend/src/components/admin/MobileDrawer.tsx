@@ -20,9 +20,9 @@ import {
   User,
   Award,
   ClipboardCheck,
-  Images,
   MessageSquareShare,
 } from "lucide-react";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 const menuItems = [
   {
     title: "Dashboard",
@@ -142,6 +142,7 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
 
   const isActive = (href: string) =>
     pathname === href || pathname?.startsWith(href);
+  const xmas = isDecorationsActive();
 
   const handleNavigation = (href: string) => {
     router.push(href);
@@ -168,11 +169,21 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
          style={{marginTop: '4rem',}}
       >
         {/* Header (Fixed Height) */}
-        <div className="h-16 flex items-center justify-between px-4 border-b">
-          <h2 className="text-lg font-semibold text-gray-800">Admin Menu</h2>
+        <div
+          className={`h-16 flex items-center justify-between px-4 border-b ${
+            xmas ? "border-rose-100 bg-rose-50/40" : ""
+          }`}
+        >
+          <h2
+            className={`text-lg font-semibold ${
+              xmas ? "text-[#8F1025]" : "text-gray-800"
+            }`}
+          >
+            Admin Menu
+          </h2>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-gray-100"
+            className="p-2 rounded-lg hover:bg-rose-50 hover:text-[#C8102E]"
           >
             <X size={22} />
           </button>
@@ -189,9 +200,13 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
                       ? toggleItem(item.title)
                       : handleNavigation(item.href)
                   }
-                  className={`w-full flex items-center justify-between p-3 rounded-lg ${
+                  className={`w-full flex items-center justify-between p-3 rounded-lg transition ${
                     isActive(item.href)
-                      ? "bg-blue-50 text-blue-700"
+                      ? xmas
+                        ? "bg-[#C8102E] text-white shadow-sm"
+                        : "bg-blue-50 text-blue-700"
+                      : xmas
+                      ? "text-gray-700 hover:bg-rose-50/70 hover:text-[#8F1025]"
                       : "text-gray-700 hover:bg-gray-50"
                   }`}
                 >
@@ -213,9 +228,13 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
                       <button
                         key={sub.title}
                         onClick={() => handleNavigation(sub.href)}
-                        className={`w-full text-left p-2 rounded-lg text-sm ${
+                        className={`w-full text-left p-2 rounded-lg text-sm transition ${
                           pathname === sub.href
-                            ? "bg-gray-100 font-medium"
+                            ? xmas
+                              ? "bg-rose-50 font-medium text-[#C8102E]"
+                              : "bg-gray-100 font-medium"
+                            : xmas
+                            ? "text-gray-600 hover:bg-rose-50/50 hover:text-[#8F1025]"
                             : "text-gray-600 hover:bg-gray-50"
                         }`}
                       >
@@ -232,7 +251,11 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
           <div className="p-4 border-t">
             <button
               onClick={() => handleNavigation("/admin/students/add")}
-              className="w-full flex items-center gap-2 p-3 bg-amber-50 text-amber-800 rounded-lg mb-2"
+              className={`w-full flex items-center gap-2 p-3 rounded-lg mb-2 font-medium transition ${
+                xmas
+                  ? "bg-[#C8102E] text-white hover:bg-[#8F1025]"
+                  : "bg-amber-50 text-amber-800"
+              }`}
             >
               <GraduationCap size={18} />
               Add New Student
@@ -240,7 +263,11 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
 
             <button
               onClick={() => handleNavigation("/admin/fees/collect")}
-              className="w-full flex items-center gap-2 p-3 bg-green-50 text-green-700 rounded-lg"
+              className={`w-full flex items-center gap-2 p-3 rounded-lg font-medium transition ${
+                xmas
+                  ? "border border-rose-200 bg-rose-50/60 text-[#C8102E] hover:bg-rose-100/70"
+                  : "bg-green-50 text-green-700"
+              }`}
             >
               <Banknote size={18} />
               Collect Fees

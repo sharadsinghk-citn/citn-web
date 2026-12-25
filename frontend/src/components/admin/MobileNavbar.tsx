@@ -7,11 +7,8 @@ import {
   Users, 
   CreditCard,
   MoreVertical,
-  Home,
-  UserCog,
-  FileText,
-  Settings
 } from "lucide-react";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
 const mobileMenuItems = [
   {
@@ -57,6 +54,7 @@ export default function MobileNavbar({ onOpenMenu }: { onOpenMenu: () => void })
   const isActive = (href: string) => {
     return pathname === href || pathname?.startsWith(href);
   };
+  const xmas = isDecorationsActive();
 
   return (
     <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-border shadow-lg z-40 safe-area-bottom">
@@ -67,11 +65,23 @@ export default function MobileNavbar({ onOpenMenu }: { onOpenMenu: () => void })
             onClick={() => handleNavigation(item.href, item.isMore)}
             className={`flex flex-col items-center justify-center p-2 flex-1 min-w-0 ${
               isActive(item.href) 
-                ? "text-amber-700 bg-amber-50 rounded-lg" 
+                ? xmas
+                  ? "text-[#C8102E] bg-rose-50 rounded-lg"
+                  : "text-amber-700 bg-amber-50 rounded-lg" 
+                : xmas
+                ? "text-stone-500 hover:text-[#C8102E]"
                 : "text-stone-500 hover:text-amber-600"
             } transition-colors duration-200`}
           >
-            <div className={`${isActive(item.href) ? "text-amber-700" : "text-stone-400"}`}>
+            <div
+              className={
+                isActive(item.href)
+                  ? xmas
+                    ? "text-[#C8102E]"
+                    : "text-amber-700"
+                  : "text-stone-400"
+              }
+            >
               {item.icon}
             </div>
             <span className="text-xs mt-1 font-medium truncate w-full text-center">

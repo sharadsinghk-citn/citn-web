@@ -16,8 +16,10 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
 export default function LoginPage() {
+  const xmas = isDecorationsActive();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -73,18 +75,42 @@ export default function LoginPage() {
 
   return (
     <main className="mesh-grid relative min-h-screen overflow-hidden px-4 pb-16 pt-28 sm:px-6">
-      <div className="pointer-events-none absolute -left-16 top-24 h-56 w-56 bg-orange-400/20 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-10 right-0 h-64 w-64 bg-orange-500/10 blur-3xl" />
+      <div
+        className={`pointer-events-none absolute -left-16 top-24 h-56 w-56 blur-3xl ${
+          xmas ? "bg-[#C8102E]/15" : "bg-orange-400/20"
+        }`}
+      />
+      <div
+        className={`pointer-events-none absolute bottom-10 right-0 h-64 w-64 blur-3xl ${
+          xmas ? "bg-[#8F1025]/10" : "bg-orange-500/10"
+        }`}
+      />
 
       <div className="relative mx-auto grid min-h-[calc(100vh-9rem)] w-full max-w-5xl overflow-hidden border border-neutral-200 bg-white shadow-[10px_10px_0_0_#171717] lg:grid-cols-[1.05fr_0.95fr]">
         <aside className="relative hidden overflow-hidden bg-neutral-950 text-white lg:flex lg:flex-col lg:justify-between">
           <div className="absolute inset-0 opacity-30 [background-image:linear-gradient(to_right,rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:36px_36px]" />
-          <div className="absolute -right-10 -top-10 h-40 w-40 bg-orange-500" />
-          <div className="absolute bottom-16 left-10 h-16 w-16 border-2 border-orange-400" />
-          <div className="absolute bottom-8 right-8 h-3 w-24 bg-orange-500" />
+          <div
+            className={`absolute -right-10 -top-10 h-40 w-40 ${
+              xmas ? "bg-[#C8102E]" : "bg-orange-500"
+            }`}
+          />
+          <div
+            className={`absolute bottom-16 left-10 h-16 w-16 border-2 ${
+              xmas ? "border-[#E6B75A]" : "border-orange-400"
+            }`}
+          />
+          <div
+            className={`absolute bottom-8 right-8 h-3 w-24 ${
+              xmas ? "bg-[#C8102E]" : "bg-orange-500"
+            }`}
+          />
 
           <div className="relative z-10 p-10">
-            <div className="inline-flex items-center gap-2 border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-300">
+            <div
+              className={`inline-flex items-center gap-2 border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] ${
+                xmas ? "text-[#E6B75A]" : "text-orange-300"
+              }`}
+            >
               <Sparkles size={13} />
               CITN portal
             </div>
@@ -131,7 +157,11 @@ export default function LoginPage() {
           </div>
 
           <div className="hidden items-center gap-3 lg:flex">
-            <span className="inline-flex h-10 w-10 items-center justify-center bg-orange-500 text-white">
+            <span
+              className={`inline-flex h-10 w-10 items-center justify-center text-white ${
+                xmas ? "bg-[#C8102E]" : "bg-orange-500"
+              }`}
+            >
               <Monitor size={18} />
             </span>
             <div className="leading-tight">
@@ -162,7 +192,9 @@ export default function LoginPage() {
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={loading}
                   autoComplete="username"
-                  className="w-full border border-neutral-200 bg-white px-4 py-3 pl-10 text-sm outline-none transition focus:border-orange-400"
+                  className={`w-full border border-neutral-200 bg-white px-4 py-3 pl-10 text-sm outline-none transition ${
+                    xmas ? "focus:border-[#C8102E]" : "focus:border-orange-400"
+                  }`}
                   placeholder="Enter username"
                 />
               </div>
@@ -182,7 +214,9 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={loading}
                   autoComplete="current-password"
-                  className="w-full border border-neutral-200 bg-white px-4 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-orange-400"
+                  className={`w-full border border-neutral-200 bg-white px-4 py-3 pl-10 pr-11 text-sm outline-none transition ${
+                    xmas ? "focus:border-[#C8102E]" : "focus:border-orange-400"
+                  }`}
                   placeholder="Enter password"
                 />
                 <button
@@ -208,7 +242,9 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => router.push("/forgot-password")}
-                className="text-sm text-orange-700 hover:underline"
+                className={`text-sm hover:underline ${
+                  xmas ? "text-[#C8102E]" : "text-orange-700"
+                }`}
               >
                 Forgot password?
               </button>

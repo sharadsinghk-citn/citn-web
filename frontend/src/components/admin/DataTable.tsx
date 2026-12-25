@@ -12,6 +12,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
 export interface Column<T = any> {
   header: string;
@@ -79,6 +80,7 @@ export default function DataTable<T = any>({
   } | null>(null);
 
   const hasActions = !!(onView || onEdit || onDelete);
+  const xmas = isDecorationsActive();
 
   const activePage = currentPage ?? internalPage;
   const changePage = onPageChange ?? setInternalPage;
@@ -209,7 +211,7 @@ const filteredData = useMemo(() => {
       {/* TABLE */}
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead className="bg-gray-50">
+          <thead className={xmas ? "bg-rose-50/50 text-[#8F1025]" : "bg-gray-50"}>
             <tr>
               {selectable && (
                 <th className="p-3 w-10">
@@ -266,9 +268,13 @@ const filteredData = useMemo(() => {
                 return (
                   <tr
                     key={absoluteIndex}
-                    className={`hover:bg-gray-50 ${
+                    className={`transition-colors ${
+                      xmas ? "hover:bg-rose-50/35" : "hover:bg-gray-50"
+                    } ${
                       selectedRows.includes(absoluteIndex)
-                        ? "bg-blue-50"
+                        ? xmas
+                          ? "bg-rose-50"
+                          : "bg-blue-50"
                         : ""
                     }`}
                     onMouseEnter={() => onRowHover?.(row)}
