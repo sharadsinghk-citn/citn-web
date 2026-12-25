@@ -8,26 +8,21 @@ import {
   BookOpen,
   CreditCard,
   UserCog,
-  TrendingUp,
-  TrendingDown,
-  Calendar,
   Clock,
   Search,
-  Filter,
   Download,
   Eye,
   Edit,
-  Trash2,
   UserX,
   BookX,
   AlertCircle,
   CheckCircle,
   XCircle,
-  DollarSign,
   RefreshCw,
   Award,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
 interface Student {
   StudentId: number;
@@ -92,6 +87,7 @@ interface FilterState {
 
 export default function AdminDashboard() {
   const router = useRouter();
+  const xmas = isDecorationsActive();
   const [enrollmentPage, setEnrollmentPage] = useState(1);
   const [feesPage, setFeesPage] = useState(1);
   const PAGE_SIZE = 5;
@@ -352,8 +348,14 @@ const currentMonthPending = pendingFeesData.reduce(
       accessor: "StudentFirstName",
       cell: (value: string, row: Student) => (
         <div className="flex items-center space-x-3">
-          <div className="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-            <Users className="w-4 h-4 text-blue-600" />
+          <div
+            className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+              xmas ? "bg-rose-100" : "bg-blue-100"
+            }`}
+          >
+            <Users
+              className={`w-4 h-4 ${xmas ? "text-[#C8102E]" : "text-blue-600"}`}
+            />
           </div>
           <div>
             <div className="font-medium text-gray-900">
@@ -386,7 +388,9 @@ const currentMonthPending = pendingFeesData.reduce(
       cell: (value: string) => (
         <div className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
           value && value.trim() !== ""
-            ? "bg-blue-100 text-blue-800"
+            ? xmas
+              ? "bg-rose-50 text-[#C8102E] ring-1 ring-rose-100"
+              : "bg-blue-100 text-blue-800"
             : "bg-gray-100 text-gray-800"
         }`}>
           {value && value.trim() !== "" ? value : "No Course Assigned"}
@@ -423,7 +427,11 @@ const currentMonthPending = pendingFeesData.reduce(
         <div className="flex space-x-2">
           <button
             onClick={() => handleViewStudent(row)}
-            className="p-1 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded"
+            className={`p-1 rounded ${
+              xmas
+                ? "text-[#C8102E] hover:text-[#8F1025] hover:bg-rose-50"
+                : "text-blue-600 hover:text-blue-900 hover:bg-blue-50"
+            }`}
             title="View"
           >
             <Eye className="w-4 h-4" />
@@ -543,20 +551,35 @@ const currentMonthPending = pendingFeesData.reduce(
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Analytics dashboard</h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-ink">Analytics dashboard</h1>
+            {xmas && (
+              <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-[#C8102E]">
+                Festive View
+              </span>
+            )}
+          </div>
           <p className="text-stone-500">A live snapshot of students, fees and enrollments</p>
         </div>
         <div className="flex space-x-3">
           <button
             onClick={handleDownloadReport}
-            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+            className={`inline-flex items-center px-4 py-2 border rounded-lg text-sm font-medium bg-white transition ${
+              xmas
+                ? "border-rose-200 text-[#8F1025] hover:bg-rose-50"
+                : "border-gray-300 text-gray-700 hover:bg-gray-50"
+            }`}
           >
             <Download className="w-4 h-4 mr-2" />
             Export Report
           </button>
           <button
             onClick={fetchDashboardData}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-gray-900 hover:bg-gray-800"
+            className={`inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white transition ${
+              xmas
+                ? "bg-[#C8102E] shadow-sm hover:bg-[#8F1025]"
+                : "bg-gray-900 hover:bg-gray-800"
+            }`}
           >
             <RefreshCw className="w-4 h-4 mr-2" />
             Refresh Data
@@ -688,7 +711,11 @@ const currentMonthPending = pendingFeesData.reduce(
       {/* Charts & Tables Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Recent Enrollments */}
-        <div className="bg-white rounded-xl border p-6">
+        <div
+          className={`bg-white rounded-xl border p-6 ${
+            xmas ? "border-rose-100/90" : ""
+          }`}
+        >
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-lg font-semibold text-gray-900">Recent Enrollments</h2>
@@ -696,7 +723,11 @@ const currentMonthPending = pendingFeesData.reduce(
             </div>
             <button 
               onClick={() => router.push('/admin/enrollments')}
-              className="text-sm font-medium text-gray-900 hover:text-gray-700"
+              className={`text-sm font-medium transition ${
+                xmas
+                  ? "text-[#C8102E] hover:text-[#8F1025]"
+                  : "text-gray-900 hover:text-gray-700"
+              }`}
             >
               View All →
             </button>
@@ -718,7 +749,11 @@ const currentMonthPending = pendingFeesData.reduce(
         </div>
 
         {/* Pending Fees */}
-        <div className="bg-white rounded-xl border p-6">
+        <div
+          className={`bg-white rounded-xl border p-6 ${
+            xmas ? "border-rose-100/90" : ""
+          }`}
+        >
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-lg font-semibold text-gray-900">Pending Fees</h2>
@@ -726,7 +761,11 @@ const currentMonthPending = pendingFeesData.reduce(
             </div>
             <button 
               onClick={() => router.push('/admin/fees')}
-              className="text-sm font-medium text-gray-900 hover:text-gray-700"
+              className={`text-sm font-medium transition ${
+                xmas
+                  ? "text-[#C8102E] hover:text-[#8F1025]"
+                  : "text-gray-900 hover:text-gray-700"
+              }`}
             >
               View All →
             </button>
@@ -749,7 +788,11 @@ const currentMonthPending = pendingFeesData.reduce(
       </div>
 
       {/* Student Management Section */}
-      <div className="bg-white rounded-xl border p-6">
+      <div
+        className={`bg-white rounded-xl border p-6 ${
+          xmas ? "border-rose-100/90" : ""
+        }`}
+      >
         <div className="flex items-center justify-between mb-6">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Student Management</h2>
@@ -760,7 +803,11 @@ const currentMonthPending = pendingFeesData.reduce(
           <div className="flex space-x-3">
             <button
               onClick={handleAddStudent}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
+              className={`inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white transition ${
+                xmas
+                  ? "bg-[#C8102E] shadow-sm hover:bg-[#8F1025]"
+                  : "bg-blue-600 hover:bg-blue-700"
+              }`}
             >
               <Users className="w-4 h-4 mr-2" />
               Add Student
@@ -778,7 +825,9 @@ const currentMonthPending = pendingFeesData.reduce(
             <select
               value={filters.status}
               onChange={(e) => handleFilterChange("status", e.target.value as FilterState["status"])}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className={`w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:border-transparent ${
+                xmas ? "focus:ring-[#C8102E]" : "focus:ring-blue-500"
+              }`}
             >
               <option value="all">All Status</option>
               <option value="active">Active</option>
@@ -799,7 +848,9 @@ const currentMonthPending = pendingFeesData.reduce(
                   value === "all" ? null : value === "true"
                 );
               }}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className={`w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:border-transparent ${
+                xmas ? "focus:ring-[#C8102E]" : "focus:ring-blue-500"
+              }`}
             >
               <option value="all">All Fees Status</option>
               <option value="true">With Pending Fees</option>
@@ -821,7 +872,9 @@ const currentMonthPending = pendingFeesData.reduce(
                 value={filters.search}
                 onChange={(e) => handleFilterChange("search", e.target.value)}
                 placeholder="Search by name, registration, phone, course..."
-                className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className={`block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:border-transparent ${
+                  xmas ? "focus:ring-[#C8102E]" : "focus:ring-blue-500"
+                }`}
               />
             </div>
           </div>
@@ -846,9 +899,25 @@ const currentMonthPending = pendingFeesData.reduce(
         {/* Summary Stats */}
         <div className="mt-6 pt-6 border-t border-gray-200">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-blue-50 p-4 rounded-lg">
-              <div className="text-sm font-medium text-blue-700">Total Students</div>
-              <div className="text-2xl font-bold text-blue-900">{stats.totalStudents}</div>
+            <div
+              className={`p-4 rounded-lg ${
+                xmas ? "bg-rose-50 ring-1 ring-rose-100" : "bg-blue-50"
+              }`}
+            >
+              <div
+                className={`text-sm font-medium ${
+                  xmas ? "text-[#C8102E]" : "text-blue-700"
+                }`}
+              >
+                Total Students
+              </div>
+              <div
+                className={`text-2xl font-bold ${
+                  xmas ? "text-[#8F1025]" : "text-blue-900"
+                }`}
+              >
+                {stats.totalStudents}
+              </div>
             </div>
             <div className="bg-green-50 p-4 rounded-lg">
               <div className="text-sm font-medium text-green-700">Active Students</div>

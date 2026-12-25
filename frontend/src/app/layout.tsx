@@ -7,6 +7,7 @@ import AppLayoutWrapper from "@/components/AppLayoutWrapper";
 import "react-toastify/dist/ReactToastify.css";
 
 import "./globals.css";
+import "@/styles/christmas.css";
 
 export const metadata: Metadata = {
   title: {

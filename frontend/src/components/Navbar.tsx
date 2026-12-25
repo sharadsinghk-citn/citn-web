@@ -19,6 +19,11 @@ import { useGSAP } from "@gsap/react";
 import { useAuth } from "@/context/AuthContext";
 import BrandMark from "@/components/BrandMark";
 import Magnetic from "@/components/motion/Magnetic";
+import {
+  NavbarChristmasTrim,
+  NavbarSantaHatAccent,
+} from "@/components/christmas/ChristmasDecorations";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 import { coursePosterUrl, type PublicCourse } from "@/lib/theme";
 import { ensureGsap, gsap, prefersReducedMotion } from "@/lib/gsapClient";
 
@@ -240,7 +245,7 @@ export default function Navbar() {
             />
             <div
               ref={mobileRef}
-              className="absolute inset-y-0 left-0 flex h-dvh w-[min(100%,22rem)] flex-col bg-white shadow-[16px_0_40px_rgba(23,23,23,0.18)]"
+              className="citn-mobile-drawer absolute inset-y-0 left-0 flex h-dvh w-[min(100%,22rem)] flex-col bg-white shadow-[16px_0_40px_rgba(23,23,23,0.18)]"
             >
               <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-neutral-200 px-4">
                 <BrandMark compact />
@@ -322,12 +327,21 @@ export default function Navbar() {
         )
       : null;
 
+  const festive = isDecorationsActive();
+
   return (
     <header
       ref={headerRef}
-      className="fixed inset-x-0 top-0 z-[80] border-b border-neutral-200 bg-white"
+      className="citn-public-header fixed inset-x-0 top-0 z-[80] border-b border-neutral-200 bg-white"
     >
-      <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
+      <NavbarChristmasTrim />
+      <div
+        className={`relative z-10 mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 ${
+          festive
+            ? "px-4 sm:px-8 md:px-24 lg:px-28 xl:px-16"
+            : "px-4 sm:px-8"
+        }`}
+      >
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -347,7 +361,7 @@ export default function Navbar() {
             href="/"
             className={`px-3 py-2 text-sm ${
               isActive("/")
-                ? "font-medium text-orange-700"
+                ? "citn-nav-active font-medium text-orange-700"
                 : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-950"
             }`}
           >
@@ -360,7 +374,7 @@ export default function Navbar() {
               onClick={() => setShowCourses((v) => !v)}
               className={`flex items-center gap-1 px-3 py-2 text-sm ${
                 pathname.startsWith("/courses") || showCourses
-                  ? "font-medium text-orange-700"
+                  ? "citn-nav-active font-medium text-orange-700"
                   : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-950"
               }`}
             >
@@ -462,7 +476,7 @@ export default function Navbar() {
               href={link.href}
               className={`px-3 py-2 text-sm ${
                 isActive(link.href)
-                  ? "font-medium text-orange-700"
+                  ? "citn-nav-active font-medium text-orange-700"
                   : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-950"
               }`}
             >
@@ -500,9 +514,12 @@ export default function Navbar() {
             </Link>
           )}
           <Magnetic>
-            <Link href="/contact" className="btn-primary">
-              Get Free Counselling
-            </Link>
+            <div className="relative inline-flex">
+              <Link href="/contact" className="btn-primary">
+                Get Free Counselling
+              </Link>
+              <NavbarSantaHatAccent />
+            </div>
           </Magnetic>
         </div>
       </div>

@@ -8,6 +8,7 @@ import {
   FileText,
   MoreVertical,
 } from "lucide-react";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
 const mobileMenu = [
   { title: "Dashboard", href: "/teacher/dashboard", icon: <LayoutDashboard size={20} /> },
@@ -23,6 +24,7 @@ export default function TeacherMobileNavbar({ onOpenMenu }: { onOpenMenu: () => 
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href);
+  const xmas = isDecorationsActive();
 
   return (
     <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-border z-40">
@@ -33,10 +35,14 @@ export default function TeacherMobileNavbar({ onOpenMenu }: { onOpenMenu: () => 
             onClick={() =>
               item.isMore ? onOpenMenu() : router.push(item.href)
             }
-            className={`flex flex-col items-center justify-center flex-1
+            className={`flex flex-col items-center justify-center flex-1 transition-colors
               ${
                 isActive(item.href)
-                  ? "text-amber-700 bg-amber-50"
+                  ? xmas
+                    ? "text-[#C8102E] bg-rose-50"
+                    : "text-amber-700 bg-amber-50"
+                  : xmas
+                  ? "text-stone-500 hover:text-[#C8102E]"
                   : "text-stone-500"
               }`}
           >

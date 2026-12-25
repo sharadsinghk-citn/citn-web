@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { teacherMenuItems } from "./TeacherMenu";
+import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
 export default function TeacherSidebar() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function TeacherSidebar() {
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href);
+  const xmas = isDecorationsActive();
 
   return (
     <aside
@@ -30,10 +32,19 @@ export default function TeacherSidebar() {
       ${collapsed ? "w-16" : "w-64"}`}
     >
       {/* Collapse Toggle */}
-      <div className="flex justify-end p-3 border-b">
+      <div className="flex items-center justify-between px-3 py-3 border-b border-border">
+        {!collapsed && (
+          <span
+            className={`text-xs font-semibold uppercase tracking-[0.16em] ${
+              xmas ? "text-[#C8102E]" : "text-stone-400"
+            }`}
+          >
+            Menu
+          </span>
+        )}
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="p-1.5 rounded-md hover:bg-gray-100"
+          className="p-1.5 rounded-md hover:bg-rose-50 hover:text-[#C8102E]"
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
@@ -49,10 +60,14 @@ export default function TeacherSidebar() {
                   ? toggleItem(item.title)
                   : router.push(item.href)
               }
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition
                 ${
                   isActive(item.href)
-                    ? "bg-ink text-white"
+                    ? xmas
+                      ? "bg-[#C8102E] text-white shadow-[0_6px_16px_-6px_rgba(200,16,46,0.45)]"
+                      : "bg-ink text-white"
+                    : xmas
+                    ? "text-stone-600 hover:bg-rose-50/70 hover:text-[#8F1025]"
                     : "text-stone-600 hover:bg-cream"
                 }`}
             >
@@ -80,10 +95,14 @@ export default function TeacherSidebar() {
                     <button
                       key={sub.title}
                       onClick={() => router.push(sub.href)}
-                      className={`w-full text-left px-3 py-2 rounded text-sm
+                      className={`w-full text-left px-3 py-2 rounded-lg text-sm transition
                         ${
                           pathname === sub.href
-                            ? "bg-amber-50 text-amber-800"
+                            ? xmas
+                              ? "bg-rose-50 font-medium text-[#C8102E]"
+                              : "bg-amber-50 text-amber-800"
+                            : xmas
+                            ? "text-stone-500 hover:bg-rose-50/50 hover:text-[#8F1025]"
                             : "text-stone-500 hover:bg-cream"
                         }`}
                     >
