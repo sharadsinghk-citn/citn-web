@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useGSAP } from "@gsap/react";
 import { ensureGsap, gsap, prefersReducedMotion } from "@/lib/gsapClient";
 
@@ -16,6 +16,7 @@ export default function Stagger({
   y?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const revealedRef = useRef(false);
 
   useGSAP(
     () => {
@@ -24,6 +25,7 @@ export default function Stagger({
       if (!el || prefersReducedMotion()) return;
       const items = el.querySelectorAll<HTMLElement>(":scope > *");
       if (!items.length) return;
+      revealedRef.current = false;
 
       gsap.fromTo(
         items,
@@ -35,9 +37,12 @@ export default function Stagger({
           delay,
           stagger: 0.09,
           ease: "power3.out",
+          onStart: () => {
+            revealedRef.current = true;
+          },
           scrollTrigger: {
             trigger: el,
-            start: "top 86%",
+            start: "top 90%",
             once: true,
           },
         }
@@ -45,6 +50,37 @@ export default function Stagger({
     },
     { scope: ref, dependencies: [delay, y] }
   );
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion() || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        if (revealedRef.current) return;
+        const items = el.querySelectorAll<HTMLElement>(":scope > *");
+        if (!items.length) return;
+        revealedRef.current = true;
+        gsap.to(items, {
+          y: 0,
+          opacity: 1,
+          duration: 0.65,
+          delay,
+          stagger: 0.08,
+          ease: "power3.out",
+          overwrite: "auto",
+        });
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -5% 0px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [delay]);
 
   return (
     <div ref={ref} className={className}>
