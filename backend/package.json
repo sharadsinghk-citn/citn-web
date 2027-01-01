@@ -9,7 +9,8 @@
     "worker": "node src/worker/notificationWorker.js",
     "migrate:comm": "node -e \"require('./src/scripts/ensureCommunicationSchema').ensureCommunicationSchema().then(()=>{console.log('Migration complete');process.exit(0);}).catch(e=>{console.error(e);process.exit(1);})\"",
     "test": "node test/certificateFlow.smoke.js",
-    "test:comm": "node test/communicationPlatform.smoke.js"
+    "test:comm": "node test/communicationPlatform.smoke.js",
+    "test:openwa": "node --test test/openwaGateway.test.js"
   },
   "keywords": [],
   "author": "",
@@ -34,6 +35,7 @@
     "multer": "^2.0.2",
     "pdfkit": "^0.17.2",
     "pizzip": "^3.2.0",
+    "qrcode": "^1.5.4",
     "sequelize": "^6.37.7",
     "sequelize-auto": "^0.8.8",
     "tedious": "^19.2.0"
