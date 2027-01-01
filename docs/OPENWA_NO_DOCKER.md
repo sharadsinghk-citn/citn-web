@@ -23,6 +23,7 @@ Requirements: Node.js `>= 22.19`. On Linux, glibc `>= 2.34` (for the `better-sql
 ```bash
 cd openwa
 ./run-local.sh start     # creates openwa/.env, npm ci, builds API + dashboard, starts in background
+# Windows: run-local.bat (foreground, its own window)
 ./run-local.sh status    # readiness check
 ./run-local.sh stop
 ```
@@ -88,6 +89,52 @@ OpenWA, so the API key never reaches the browser:
   permanently failed number.
 - An invalid WhatsApp number is still a permanent failure (`INVALID_WHATSAPP_NUMBER`).
 - A timeout after transmit is still `AMBIGUOUS`, so a message is never sent twice.
+
+## 4b. Production: citn.in + api.citn.in (Cloudflare Tunnel, Windows)
+
+Topology on the CITN machine (`E:\citn-web`):
+
+```
+citn.in (frontend, hosted) ──► Next.js server proxy ──► https://api.citn.in ──(tunnel)──► backend :5000
+                                                                                           │ 127.0.0.1:2785
+Admin browser ──────────────────────────────────────────────► https://openwa.citn.in ──(tunnel)──► OpenWA :2785 (dashboard)
+```
+
+The frontend needs no change: `/api/admin/communication/*` on citn.in is proxied to `BACKEND_URL`
+(`https://api.citn.in`), and the backend reaches OpenWA on loopback. The browser only needs the
+OpenWA dashboard hostname.
+
+1. **`openwa/.env`** (created from `.env.local.example`): `TRUSTED_PROXIES=127.0.0.1/32,::1`,
+   `BIND_HOST=127.0.0.1`, `BASE_URL=https://openwa.citn.in`.
+2. **`backend/.env`**: `OPENWA_BASE_URL=http://127.0.0.1:2785` (server-to-server, no tunnel) and
+   `OPENWA_DASHBOARD_URL=https://openwa.citn.in`.
+3. **Cloudflare Tunnel**: add an ingress rule for the dashboard hostname, then create its DNS record:
+   ```yaml
+   # %USERPROFILE%\.cloudflared\config.yml
+   tunnel: <your-citn-api-tunnel-uuid>
+   credentials-file: C:\Users\<you>\.cloudflared\<uuid>.json
+   ingress:
+     - hostname: api.citn.in
+       service: http://localhost:5000
+     - hostname: openwa.citn.in
+       service: http://127.0.0.1:2785
+     - service: http_status:404
+   ```
+   ```bat
+   cloudflared tunnel route dns citn-api openwa.citn.in
+   ```
+   If the tunnel is managed from the Zero Trust dashboard instead, add a public hostname
+   `openwa.citn.in` → `HTTP` → `127.0.0.1:2785` there.
+4. **Protect the dashboard hostname.** The OpenWA dashboard and API are protected by an API key,
+   but put a Cloudflare Access policy on `openwa.citn.in` (only the admin emails) as well.
+5. **Start everything**: `start-backend-online.bat` now also opens an **OpenWA Gateway** window
+   (`openwa\run-local.bat`), then the backend, worker and tunnel. `stop-backend-online.bat` stops
+   all Node processes, including OpenWA.
+6. **Pair the WhatsApp number** from citn.in: **Communications → Overview → OpenWA WhatsApp
+   Gateway → Start session**, then scan the QR.
+
+Check from outside: `https://openwa.citn.in/api/health/ready` should return `{"status":"ok",...}`
+once the tunnel and OpenWA are running.
 
 ## 5. Tests
 
