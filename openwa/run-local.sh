@@ -11,7 +11,7 @@ PORT="${PORT:-2785}"
 ensure_ready() {
   command -v node >/dev/null || { echo "Node.js >= 22.19 is required"; exit 1; }
   [ -f .env ] || { cp .env.local.example .env; echo "Created openwa/.env from .env.local.example"; }
-  [ -d node_modules ] || npm ci
+  [ -x node_modules/.bin/nest ] || npm ci
   [ -f dist/main.js ] || npm run build
   [ -f dashboard/dist/index.html ] || npm run dashboard:build
   mkdir -p data

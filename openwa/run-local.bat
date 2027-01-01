@@ -6,7 +6,7 @@ cd /d "%~dp0"
 
 where node >nul 2>&1 || (echo Node.js 22.19+ is required & exit /b 1)
 if not exist .env copy /Y .env.local.example .env >nul && echo Created openwa\.env from .env.local.example
-if not exist node_modules call npm ci || exit /b 1
+if not exist node_modules\.bin\nest.cmd call npm ci || exit /b 1
 if not exist dist\main.js call npm run build || exit /b 1
 if not exist dashboard\dist\index.html call npm run dashboard:build || exit /b 1
 if not exist data mkdir data
