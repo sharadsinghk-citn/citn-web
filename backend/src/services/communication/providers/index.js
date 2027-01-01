@@ -74,8 +74,10 @@ class OpenWaProvider {
   constructor(env = process.env) {
     this.provider = PROVIDERS.OPENWA;
     this.channel = CHANNELS.WHATSAPP;
-    this.baseUrl = (env.OPENWA_BASE_URL || "").replace(/\/+$/, "");
-    this.sessionName = env.OPENWA_SESSION_NAME || "default";
+    this.enabled = String(env.OPENWA_ENABLED ?? "true").trim().toLowerCase() !== "false";
+    this.baseUrl = (env.OPENWA_BASE_URL || "").replace(/\/+$/, "").replace(/\/api$/, "");
+    this.sessionName = env.OPENWA_SESSION_NAME || "citn-web";
+    this.sessionId = env.OPENWA_SESSION_ID || "";
     this.apiKey = env.OPENWA_API_KEY || "";
     this.timeoutMs = Number(env.OPENWA_TIMEOUT_MS) || 20000;
   }
@@ -92,7 +94,7 @@ class OpenWaProvider {
 
   isConfigured() {
     if (mockOverrides.OPENWA) return true;
-    return Boolean(this.baseUrl);
+    return this.enabled && Boolean(this.baseUrl);
   }
 
   /**
@@ -104,12 +106,14 @@ class OpenWaProvider {
       return mockOverrides.OPENWA.checkHealth();
     }
 
-    if (!this.baseUrl) {
+    if (!this.isConfigured()) {
       return {
         status: CONNECTION_STATES.DISCONNECTED,
         latencyMs: 0,
         errorCode: "NOT_CONFIGURED",
-        errorMessage: "OPENWA_BASE_URL is not configured in environment variables",
+        errorMessage: this.enabled
+          ? "OPENWA_BASE_URL is not configured in environment variables"
+          : "OpenWA is disabled (OPENWA_ENABLED=false)",
         metadata: { sessionName: this.sessionName, configured: false },
       };
     }
@@ -176,7 +180,7 @@ class OpenWaProvider {
             latencyMs: v5Res.latencyMs,
             errorCode: "QR_SCAN_REQUIRED",
             errorMessage:
-              "OpenWA server is running, waiting for WhatsApp QR code scan at http://localhost:8002/dashboard/",
+              `OpenWA server is running, waiting for WhatsApp QR code scan (scan it in the CITN admin portal or at ${this.baseUrl}/dashboard/)`,
             metadata: { sessionName: this.sessionName, sessionState },
           };
         }
@@ -282,14 +286,14 @@ class OpenWaProvider {
       return mockOverrides.OPENWA.sendMessage({ phone, message, idempotencyKey });
     }
 
-    if (!this.baseUrl) {
+    if (!this.isConfigured()) {
       return {
         outcome: "FAILED",
         success: false,
         retryable: true,
         providerStateImpact: CONNECTION_STATES.DISCONNECTED,
         errorCode: "NOT_CONFIGURED",
-        errorMessage: "OPENWA_BASE_URL is not configured",
+        errorMessage: this.enabled ? "OPENWA_BASE_URL is not configured" : "OpenWA is disabled (OPENWA_ENABLED=false)",
         latencyMs: 0,
       };
     }
@@ -358,6 +362,24 @@ class OpenWaProvider {
       if (!res.ok || res.json?.success === false) {
         const msg = res.json?.error || res.json?.message || `OpenWA HTTP ${res.status}`;
         const isInvalidNumber = /not a valid|no lid|invalid wid|not registered/i.test(String(msg));
+        // The WhatsApp session is stopped / not linked yet: nothing was sent, and it can succeed later.
+        // Treat it as a gateway outage (job waits or falls back) instead of a permanent per-number failure.
+        const sessionInactive = /not active|not started|not connected|not ready|not authenticated|start the session/i.test(
+          String(res.json?.message || msg)
+        );
+        if (sessionInactive && !isInvalidNumber) {
+          return {
+            outcome: "FAILED",
+            success: false,
+            retryable: true,
+            httpStatus: res.status,
+            latencyMs: res.latencyMs,
+            providerStateImpact: CONNECTION_STATES.DISCONNECTED,
+            providerResponse: rawResponse,
+            errorCode: "OPENWA_SESSION_INACTIVE",
+            errorMessage: String(msg).slice(0, 450),
+          };
+        }
         return {
           outcome: "FAILED",
           success: false,

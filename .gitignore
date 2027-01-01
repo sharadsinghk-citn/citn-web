@@ -74,3 +74,11 @@ coverage/
 # Generated certificate runtime artifacts (DB is source of truth)
 backend/src/certificates/generated/*
 !backend/src/certificates/generated/.gitkeep
+
+# OpenWA (openwa/) local build output and runtime data (never commit)
+openwa/node_modules/
+openwa/dist/
+openwa/dashboard/node_modules/
+openwa/dashboard/dist/
+openwa/data/
+openwa/.env

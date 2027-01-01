@@ -39,6 +39,12 @@ router.use(roleCheck("admin"));
 router.get("/overview", comm.getOverviewDashboard);
 router.post("/health/check", comm.runHealthCheck);
 
+// OpenWA WhatsApp session management (server-side only; the API key never reaches the browser)
+const openwa = require("../controllers/openwaGatewayController");
+router.get("/openwa/status", openwa.getStatus);
+router.get("/openwa/qr", openwa.getQr);
+router.post("/openwa/session/:action", sensitiveApiRateLimit(20), openwa.runAction);
+
 // Recipient Search, Audience Preview, Preflight & SMS Segment Analysis
 router.get("/metadata", comm.getAudienceFilterMetadata);
 router.get("/recipients/search", comm.searchRecipients);

@@ -20,6 +20,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import StatsCard from "@/components/admin/StatsCard";
+import OpenWaGatewayPanel from "./OpenWaGatewayPanel";
 import {
   commFetch,
   CommTabKey,
@@ -226,6 +227,9 @@ export default function OverviewHealthTab({
           </div>
         </button>
       </div>
+
+      {/* OpenWA session management (server-side proxy; API key never reaches the browser) */}
+      <OpenWaGatewayPanel />
 
       {/* Connection Health Manager */}
       <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">

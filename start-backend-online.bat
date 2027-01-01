@@ -1,5 +1,8 @@
 @echo off
 
+echo Starting OpenWA WhatsApp Gateway...
+start "OpenWA Gateway" cmd /k "cd /d E:\citn-web\openwa && run-local.bat"
+
 echo Starting Backend...
 start "Backend Server" cmd /k "cd /d E:\citn-web\backend && npm start"
 

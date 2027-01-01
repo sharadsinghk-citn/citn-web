@@ -65,7 +65,10 @@ COMM_WORKER_LOCK_TIMEOUT_SEC=180
 
 ## 4. Gateway Setup & Deployment
 
-### A. OpenWA (`@open-wa/wa-automate`) Setup
+### A. OpenWA WhatsApp Gateway Setup (bundled in `openwa/`, no Docker)
+> The gateway ships in this repo. Follow [OPENWA_NO_DOCKER.md](./OPENWA_NO_DOCKER.md): run `openwa/run-local.sh start`, run the setup script, then pair the number from **Communications › Overview › OpenWA WhatsApp Gateway**.
+
+Legacy steps (kept for reference):
 1. Run the OpenWA HTTP server on the institute host or dedicated VM:
    ```bash
    npx @open-wa/wa-automate --port 8002 --key your_openwa_secret_key --session-id citn-primary -w
