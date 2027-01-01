@@ -9,7 +9,9 @@ cd "$(dirname "$0")"
 PORT="${PORT:-2785}"
 
 ensure_ready() {
-  command -v node >/dev/null || { echo "Node.js >= 22.19 is required"; exit 1; }
+  command -v node >/dev/null || { echo "Node.js 22 LTS (22.19+) is required"; exit 1; }
+  node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a===22&&b>=19||a>22?0:1)" \
+    || { echo "Node.js 22.19+ is required; found $(node -v). Install Node 22 LTS."; exit 1; }
   [ -f .env ] || { cp .env.local.example .env; echo "Created openwa/.env from .env.local.example"; }
   [ -x node_modules/.bin/nest ] || npm ci
   [ -f dist/main.js ] || npm run build
