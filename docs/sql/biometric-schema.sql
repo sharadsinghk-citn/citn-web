@@ -42,7 +42,7 @@ BEGIN
     Id               INT          IDENTITY(1,1) NOT NULL CONSTRAINT PK_BiometricUsers PRIMARY KEY,
     DeviceId         INT          NOT NULL CONSTRAINT FK_BiometricUsers_Device REFERENCES dbo.BiometricDevices (DeviceId),
     DeviceUserId     NVARCHAR(20) NOT NULL,
-    StudentId        INT          NULL,          -- dbo.StudentRegistration.StudentId (no FK: see note in guide)
+    StudentId        INT          NULL,          -- dbo.StudentRegistration.StudentId (PK), FK added below
     RegistrationNumber NVARCHAR(50) NULL,
     IsMapped         AS (CASE WHEN StudentId IS NULL THEN CONVERT(BIT, 0) ELSE CONVERT(BIT, 1) END),
     CreatedOn        DATETIME     NOT NULL CONSTRAINT DF_BiometricUsers_CreatedOn DEFAULT (GETDATE()),
@@ -54,6 +54,15 @@ BEGIN
     ON dbo.BiometricUsers (DeviceId, StudentId)
     WHERE StudentId IS NOT NULL;
 END;
+
+
+-- 2b. FK: BiometricUsers.StudentId -> StudentRegistration.StudentId (PK, INT).
+-- Idempotent. Fails loudly (and changes nothing) if an existing mapping points to a missing student.
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_BiometricUsers_Student')
+  ALTER TABLE dbo.BiometricUsers WITH CHECK
+    ADD CONSTRAINT FK_BiometricUsers_Student FOREIGN KEY (StudentId)
+    REFERENCES dbo.StudentRegistration (StudentId);
+GO
 
 -- 3. dbo.BiometricRawLogs : every punch as received from the device ------------
 IF OBJECT_ID('dbo.BiometricRawLogs', 'U') IS NULL
@@ -144,6 +153,7 @@ SELECT COL_LENGTH('dbo.StudentAttendance','Source') AS SourceCol,
 -- DROP TABLE IF EXISTS dbo.BiometricUserMapHistory;
 -- DROP TABLE IF EXISTS dbo.BiometricSyncLogs;
 -- DROP TABLE IF EXISTS dbo.BiometricRawLogs;
+-- ALTER TABLE dbo.BiometricUsers DROP CONSTRAINT FK_BiometricUsers_Student;
 -- DROP TABLE IF EXISTS dbo.BiometricUsers;
 -- DROP TABLE IF EXISTS dbo.BiometricDevices;
 -- =============================================================================
