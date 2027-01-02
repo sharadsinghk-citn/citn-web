@@ -10,7 +10,8 @@
     "migrate:comm": "node -e \"require('./src/scripts/ensureCommunicationSchema').ensureCommunicationSchema().then(()=>{console.log('Migration complete');process.exit(0);}).catch(e=>{console.error(e);process.exit(1);})\"",
     "test": "node test/certificateFlow.smoke.js",
     "test:comm": "node test/communicationPlatform.smoke.js",
-    "test:openwa": "node --test test/openwaGateway.test.js"
+    "test:openwa": "node --test test/openwaGateway.test.js",
+    "test:biometric": "node --test test/biometric.test.js"
   },
   "keywords": [],
   "author": "",

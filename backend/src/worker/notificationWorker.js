@@ -56,6 +56,9 @@ class NotificationWorker {
     this.running = false;
     this.shuttingDown = false;
     this.inFlightCount = 0;
+    // Registration confirmations are OFF unless REGISTRATION_AUTO_SEND=true. This stops old
+    // queued registration jobs from being sent to every student when a session connects.
+    this.allowRegistrationSend = process.env.REGISTRATION_AUTO_SEND === "true";
 
     // SQL reconnection state
     this.wasDbDisconnected = false;
@@ -97,6 +100,14 @@ class NotificationWorker {
   }
 
   /**
+   * SQL condition for registration jobs. A fixed string (no user input), so it is safe to inline.
+   * With REGISTRATION_AUTO_SEND off, registration jobs are never claimed or fallback-triggered.
+   */
+  registrationSendSql(alias) {
+    return this.allowRegistrationSend ? "1 = 1" : `${alias}.PurposeCategory <> 'REGISTRATION'`;
+  }
+
+  /**
    * Atomically claims up to `limit` eligible jobs for a specific channel using
    * SQL Server row-level locking (`UPDLOCK, READPAST, ROWLOCK`).
    * Skips jobs belonging to PAUSED or CANCELLED campaigns!
@@ -119,6 +130,7 @@ class NotificationWorker {
           AND (q.NextRetryAt IS NULL OR q.NextRetryAt <= SYSUTCDATETIME())
           AND (q.ScheduledAt IS NULL OR q.ScheduledAt <= SYSUTCDATETIME())
           AND (q.CampaignId IS NULL OR c.Status IN ('QUEUED', 'RUNNING', 'DEGRADED'))
+          AND ${this.registrationSendSql("q")}
         ORDER BY q.Priority DESC, q.Id ASC
       )
       UPDATE Candidate
@@ -170,6 +182,7 @@ class NotificationWorker {
           AND q.FallbackAllowed = 1
           AND q.IsFallback = 0
           AND (q.CampaignId IS NULL OR c.Status IN ('QUEUED', 'RUNNING', 'DEGRADED'))
+          AND ${this.registrationSendSql("q")}
         ORDER BY q.Priority DESC, q.Id ASC
       `);
 
