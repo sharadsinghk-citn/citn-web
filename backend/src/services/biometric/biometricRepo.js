@@ -346,10 +346,14 @@ async function backfillCounts(pool, deviceId) {
     .input("d", sql.Int, deviceId)
     .query(`
       SELECT COUNT(*) AS Eligible,
-             SUM(CASE WHEN ${BF_MAPPED} THEN 1 ELSE 0 END) AS AlreadyMapped,
-             SUM(CASE WHEN NOT ${BF_MAPPED} AND ${BF_HAS_JOB} THEN 1 ELSE 0 END) AS AlreadyQueued,
-             SUM(CASE WHEN NOT ${BF_MAPPED} AND NOT ${BF_HAS_JOB} THEN 1 ELSE 0 END) AS ToQueue
-      ${BF_FROM};
+             SUM(f.Mapped) AS AlreadyMapped,
+             SUM(CASE WHEN f.Mapped = 0 AND f.HasJob = 1 THEN 1 ELSE 0 END) AS AlreadyQueued,
+             SUM(CASE WHEN f.Mapped = 0 AND f.HasJob = 0 THEN 1 ELSE 0 END) AS ToQueue
+        FROM (
+          SELECT CASE WHEN ${BF_MAPPED} THEN 1 ELSE 0 END AS Mapped,
+                 CASE WHEN ${BF_HAS_JOB} THEN 1 ELSE 0 END AS HasJob
+          ${BF_FROM}
+        ) f;
     `);
   const row = r.recordset[0] || {};
   return {
