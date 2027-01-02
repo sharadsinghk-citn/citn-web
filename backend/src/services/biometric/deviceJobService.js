@@ -15,7 +15,7 @@
 const db = require("./biometricRepo");
 const bio = require("../biometricService");
 const { getConfiguredDeviceId, runExclusive } = require("./biometricSyncService");
-const { MAX_UID, deviceIdFromRegistration } = require("./deviceUserPayload");
+const { MAX_UID, deviceIdFromRegistration, deviceIdFullFromRegistration } = require("./deviceUserPayload");
 
 const flag = (name) => String(process.env[name] || "").toLowerCase() === "true";
 const pushEnabled = () => flag("BIOMETRIC_PUSH_ENABLED");
@@ -66,18 +66,30 @@ async function processDeviceJobs({ pool, deviceId, deps = {} }) {
       summary.failed++;
       continue;
     }
-    // Device ID = last 4 digits of the registration number. Slot (uid) = StudentId.
-    const deviceUserId = deviceIdFromRegistration(job.RegistrationNumber);
-    if (!deviceUserId) {
+    // Already on the device: never write a second device user for the same student.
+    if (await repo.findStudentMapping(pool, { deviceId, studentId: uid })) {
+      await repo.markDeviceJob(pool, job.Id, { status: "DONE", attempts: job.Attempts, error: "ALREADY_MAPPED" });
+      summary.written++;
+      continue;
+    }
+
+    // Device ID = last 4 digits. If they clash with another registration, use all digits.
+    // Slot (uid) = StudentId. A clash on the fallback too is blocked, never overwritten.
+    const last4 = deviceIdFromRegistration(job.RegistrationNumber);
+    if (!last4) {
       await repo.markDeviceJob(pool, job.Id, { status: "FAILED", attempts: job.Attempts, error: "BAD_REGISTRATION_NUMBER" });
       summary.failed++;
       continue;
     }
-    if (await repo.findDeviceIdCollision(pool, { deviceId, studentId: uid, deviceUserId })) {
-      // Never overwrite another student's device user. Admin must resolve this.
-      await repo.markDeviceJob(pool, job.Id, { status: "FAILED", attempts: job.Attempts, error: "DEVICE_ID_COLLISION" });
-      summary.failed++;
-      continue;
+    let deviceUserId = last4;
+    if (await repo.findDeviceIdCollision(pool, { deviceId, studentId: uid, deviceUserId: last4 })) {
+      const full = deviceIdFullFromRegistration(job.RegistrationNumber);
+      if (!full || (await repo.findDeviceIdCollision(pool, { deviceId, studentId: uid, deviceUserId: full }))) {
+        await repo.markDeviceJob(pool, job.Id, { status: "FAILED", attempts: job.Attempts, error: "DEVICE_ID_COLLISION" });
+        summary.failed++;
+        continue;
+      }
+      deviceUserId = full;
     }
     try {
       await device.setDeviceUser({ uid, userId: deviceUserId, name: displayName(job) });

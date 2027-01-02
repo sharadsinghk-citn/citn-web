@@ -56,8 +56,18 @@ function deviceIdFromRegistration(registrationNumber) {
   return digits.length >= 4 ? digits.slice(-4) : null;
 }
 
+/**
+ * Fallback device user ID: all digits of the registration number, used only when the
+ * last 4 digits clash. "CITN/026/2344" -> "0262344". Null if empty or longer than 9 digits.
+ */
+function deviceIdFullFromRegistration(registrationNumber) {
+  const digits = String(registrationNumber ?? "").replace(/\D/g, "");
+  return digits.length >= 1 && digits.length <= 9 ? digits : null;
+}
+
 module.exports = {
   deviceIdFromRegistration,
+  deviceIdFullFromRegistration,
   buildUser72,
   asciiField,
   CMD_USER_WRQ,

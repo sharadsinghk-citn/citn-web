@@ -1,7 +1,7 @@
 /** node --test test/deviceUserPayload.test.js  (pure layout checks, no device) */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildUser72, asciiField, deviceIdFromRegistration } = require("../src/services/biometric/deviceUserPayload");
+const { buildUser72, asciiField, deviceIdFromRegistration, deviceIdFullFromRegistration } = require("../src/services/biometric/deviceUserPayload");
 
 test("72-byte record layout", () => {
   const b = buildUser72({ uid: 1234, userId: "1234", name: "Riya Sharma" });
@@ -33,4 +33,10 @@ test("device ID = last 4 digits of the registration number", () => {
   assert.equal(deviceIdFromRegistration("CITN/026/0042"), "0042");
   assert.equal(deviceIdFromRegistration("CITN/2"), null);
   assert.equal(deviceIdFromRegistration(null), null);
+});
+
+test("fallback ID = all digits of the registration number", () => {
+  assert.equal(deviceIdFullFromRegistration("CITN/026/2344"), "0262344");
+  assert.equal(deviceIdFullFromRegistration(""), null);
+  assert.equal(deviceIdFullFromRegistration("1234567890"), null);
 });
