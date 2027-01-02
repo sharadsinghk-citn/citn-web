@@ -106,9 +106,20 @@ async function getDeviceInfo(overrides) {
 }
 
 /** Registered users on the device. Normalised to { deviceUserId, name, role }. */
+/**
+ * Empty device: the bulk-read reply comes back empty, which node-zklib cannot parse.
+ * If the device reports a count of 0, return [] without the bulk read. Any other value
+ * (including unknown) still does the normal read.
+ */
+async function readIfNonEmpty(zk, countKey, readFn) {
+  const info = await zk.getInfo().catch(() => null);
+  if (info && info[countKey] === 0) return [];
+  return unwrap(await readFn());
+}
+
 async function getDeviceUsers(overrides) {
   return withDevice(async (zk) => {
-    const rows = unwrap(await zk.getUsers());
+    const rows = await readIfNonEmpty(zk, "userCounts", () => zk.getUsers());
     return rows.map((u) => ({
       deviceUserId: String(u.userId ?? u.uid ?? ""),
       name: (u.name || "").trim(),
@@ -124,7 +135,7 @@ async function getDeviceUsers(overrides) {
  */
 async function getAttendanceLogs(overrides) {
   return withDevice(async (zk) => {
-    const rows = unwrap(await zk.getAttendances());
+    const rows = await readIfNonEmpty(zk, "logCounts", () => zk.getAttendances());
     return rows
       .map((r) => ({
         deviceUserId: String(r.deviceUserId ?? r.userSn ?? ""),
@@ -147,6 +158,7 @@ async function checkConnection(overrides) {
 }
 
 module.exports = {
+  readIfNonEmpty,
   BiometricError,
   readConfig,
   withDevice,
