@@ -90,6 +90,22 @@ BEGIN
   );
 END;
 
+-- 4b. dbo.BiometricUserMapHistory : audit trail for every mapping change -------
+IF OBJECT_ID('dbo.BiometricUserMapHistory', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.BiometricUserMapHistory (
+    Id               BIGINT       IDENTITY(1,1) NOT NULL CONSTRAINT PK_BiometricUserMapHistory PRIMARY KEY,
+    BiometricUserId  INT          NOT NULL,
+    DeviceId         INT          NOT NULL CONSTRAINT FK_BiometricUserMapHistory_Device REFERENCES dbo.BiometricDevices (DeviceId),
+    DeviceUserId     NVARCHAR(20) NULL,
+    OldStudentId     INT          NULL,
+    NewStudentId     INT          NULL,
+    ChangedBy        INT          NULL,          -- admin user id
+    ChangedOn        DATETIME     NOT NULL CONSTRAINT DF_BiometricUserMapHistory_ChangedOn DEFAULT (GETDATE())
+  );
+  CREATE INDEX IX_BiometricUserMapHistory_DeviceUser ON dbo.BiometricUserMapHistory (DeviceId, DeviceUserId, ChangedOn);
+END;
+
 -- 5. dbo.StudentAttendance : ADDITIVE ONLY (reuse of the existing table) -------
 -- Existing teacher rows keep Source = NULL (treated as TEACHER).
 -- Biometric rows get Source = 'BIOMETRIC' and CourseId = NULL.
@@ -125,6 +141,7 @@ SELECT COL_LENGTH('dbo.StudentAttendance','Source') AS SourceCol,
 -- DROP INDEX IF EXISTS UX_StudentAttendance_Biometric_Day ON dbo.StudentAttendance;
 -- ALTER TABLE dbo.StudentAttendance DROP COLUMN AttendanceDay;
 -- ALTER TABLE dbo.StudentAttendance DROP COLUMN Source;
+-- DROP TABLE IF EXISTS dbo.BiometricUserMapHistory;
 -- DROP TABLE IF EXISTS dbo.BiometricSyncLogs;
 -- DROP TABLE IF EXISTS dbo.BiometricRawLogs;
 -- DROP TABLE IF EXISTS dbo.BiometricUsers;

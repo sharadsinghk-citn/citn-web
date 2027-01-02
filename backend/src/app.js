@@ -89,6 +89,7 @@ app.use("/api/enrollments", require("./routes/enrollment"));
 app.use("/api/auth", authRoutes);
 app.use("/api/public", require("./routes/publicRoutes"));
 app.use("/api/admin/communication", require("./routes/communication"));
+app.use("/api/admin/biometric", require("./routes/biometric"));
 app.use("/api/admin/tables", tableRoutes);
 app.use("/api/admin/cms", require("./routes/cms"));
 app.use("/api/admin", adminRoutes);

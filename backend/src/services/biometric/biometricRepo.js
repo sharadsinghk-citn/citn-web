@@ -1,0 +1,165 @@
+/**
+ * SQL Server access for biometric attendance. Uses the shared mssql pool from
+ * config/db.js. Every value is a parameter. No string concatenation of input.
+ *
+ * Requires the schema from docs/sql/biometric-schema.sql (run once in SSMS).
+ */
+
+const sql = require("mssql");
+
+const INSERT_BATCH = 150; // 150 rows x 6 params stays far below SQL Server's 2100-parameter limit
+
+/** Find or create the device row for this IP and port. Returns DeviceId. */
+async function ensureDevice(pool, { ip, port, name, model }) {
+  const r = await pool
+    .request()
+    .input("ip", sql.NVarChar(45), ip)
+    .input("port", sql.Int, port)
+    .input("name", sql.NVarChar(100), name)
+    .input("model", sql.NVarChar(50), model)
+    .query(`
+      MERGE dbo.BiometricDevices AS t
+      USING (SELECT @ip AS DeviceIP, @port AS DevicePort) AS s
+        ON t.DeviceIP = s.DeviceIP AND t.DevicePort = s.DevicePort
+      WHEN NOT MATCHED THEN
+        INSERT (DeviceName, DeviceModel, DeviceIP, DevicePort, IsActive, CreatedOn)
+        VALUES (@name, @model, @ip, @port, 1, GETDATE());
+      SELECT DeviceId FROM dbo.BiometricDevices WHERE DeviceIP = @ip AND DevicePort = @port;
+    `);
+  return r.recordset[0].DeviceId;
+}
+
+async function markDeviceConnected(pool, deviceId) {
+  await pool.request().input("id", sql.Int, deviceId).query(
+    "UPDATE dbo.BiometricDevices SET LastConnectedAt = GETDATE(), UpdatedOn = GETDATE() WHERE DeviceId = @id"
+  );
+}
+
+async function markDeviceSynced(pool, deviceId) {
+  await pool.request().input("id", sql.Int, deviceId).query(
+    "UPDATE dbo.BiometricDevices SET LastSyncAt = GETDATE(), UpdatedOn = GETDATE() WHERE DeviceId = @id"
+  );
+}
+
+async function startSyncLog(pool, deviceId) {
+  const r = await pool.request().input("id", sql.Int, deviceId).query(`
+    INSERT INTO dbo.BiometricSyncLogs (DeviceId, SyncStartedAt, SyncStatus)
+    VALUES (@id, GETDATE(), N'RUNNING');
+    SELECT CAST(SCOPE_IDENTITY() AS INT) AS Id;
+  `);
+  return r.recordset[0].Id;
+}
+
+async function finishSyncLog(pool, id, { status, fetched, inserted, skipped, error }) {
+  await pool
+    .request()
+    .input("id", sql.Int, id)
+    .input("status", sql.NVarChar(20), status)
+    .input("fetched", sql.Int, fetched)
+    .input("inserted", sql.Int, inserted)
+    .input("skipped", sql.Int, skipped)
+    .input("error", sql.NVarChar(sql.MAX), error || null)
+    .query(`
+      UPDATE dbo.BiometricSyncLogs
+         SET SyncCompletedAt = GETDATE(), SyncStatus = @status, RecordsFetched = @fetched,
+             RecordsInserted = @inserted, RecordsSkipped = @skipped, ErrorMessage = @error
+       WHERE Id = @id
+    `);
+}
+
+/** Device user ids that are already mapped to a CITN student on this device. */
+async function loadMappings(pool, deviceId) {
+  const r = await pool.request().input("d", sql.Int, deviceId).query(`
+    SELECT bu.DeviceUserId, bu.StudentId, bu.RegistrationNumber
+      FROM dbo.BiometricUsers bu
+     WHERE bu.DeviceId = @d AND bu.StudentId IS NOT NULL
+  `);
+  const map = new Map();
+  for (const row of r.recordset) {
+    map.set(String(row.DeviceUserId).trim(), { studentId: row.StudentId, registrationNumber: row.RegistrationNumber });
+  }
+  return map;
+}
+
+/**
+ * Insert punches that are not already stored. The NOT EXISTS check makes a
+ * re-run of the same fetch insert nothing. Returns the number actually inserted.
+ */
+async function insertRawPunches(pool, deviceId, punches) {
+  let inserted = 0;
+  for (let i = 0; i < punches.length; i += INSERT_BATCH) {
+    const batch = punches.slice(i, i + INSERT_BATCH);
+    const req = pool.request().input("d", sql.Int, deviceId);
+    const values = batch.map((p, idx) => {
+      req.input(`u${idx}`, sql.NVarChar(20), String(p.deviceUserId).trim());
+      req.input(`t${idx}`, sql.DateTime, p.recordTime);
+      req.input(`p${idx}`, sql.Int, p.punchState == null ? null : Number(p.punchState));
+      req.input(`v${idx}`, sql.Int, p.verifyType == null ? null : Number(p.verifyType));
+      return `(@d, @u${idx}, @t${idx}, @v${idx}, @p${idx})`;
+    });
+    const r = await req.query(`
+      INSERT INTO dbo.BiometricRawLogs (DeviceId, DeviceUserId, PunchDateTime, VerificationType, PunchType)
+      SELECT v.DeviceId, v.DeviceUserId, v.PunchDateTime, v.VerificationType, v.PunchType
+        FROM (VALUES ${values.join(",")}) AS v (DeviceId, DeviceUserId, PunchDateTime, VerificationType, PunchType)
+       WHERE NOT EXISTS (
+         SELECT 1 FROM dbo.BiometricRawLogs r
+          WHERE r.DeviceId = v.DeviceId AND r.DeviceUserId = v.DeviceUserId AND r.PunchDateTime = v.PunchDateTime
+       )
+    `);
+    inserted += r.rowsAffected[0] || 0;
+  }
+  return inserted;
+}
+
+/** Stored punches for a device in [from, to). Used to recompute whole days, not just new rows. */
+async function loadRawPunches(pool, deviceId, from, to) {
+  const r = await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .input("from", sql.DateTime, from)
+    .input("to", sql.DateTime, to)
+    .query(`
+      SELECT DeviceUserId, PunchDateTime AS recordTime
+        FROM dbo.BiometricRawLogs
+       WHERE DeviceId = @d AND PunchDateTime >= @from AND PunchDateTime < @to
+    `);
+  return r.recordset.map((row) => ({ deviceUserId: row.DeviceUserId, recordTime: row.recordTime }));
+}
+
+/**
+ * Create or replace the biometric attendance row for (student, day).
+ * Only rows with Source = 'BIOMETRIC' are touched. Teacher rows are never changed.
+ */
+async function upsertBiometricDay(pool, row) {
+  await pool
+    .request()
+    .input("StudentId", sql.Int, row.studentId)
+    .input("Day", sql.Date, row.day)
+    .input("DayTs", sql.DateTime, row.day)
+    .input("In", sql.NVarChar(50), row.checkIn)
+    .input("Out", sql.NVarChar(50), row.checkOut)
+    .query(`
+      MERGE dbo.StudentAttendance AS t
+      USING (SELECT @StudentId AS StudentId, @Day AS AttendanceDay) AS s
+         ON t.StudentId = s.StudentId AND t.AttendanceDay = s.AttendanceDay AND t.Source = N'BIOMETRIC'
+      WHEN MATCHED THEN
+        UPDATE SET AttendanceDate = @DayTs, CheckInTime = @In, CheckOutTime = @Out,
+                   Checked = 1, Active = 1, UpdatedOn = GETDATE()
+      WHEN NOT MATCHED THEN
+        INSERT (StudentId, CourseId, AttendanceDate, TimeTableId, Checked, CheckInTime, CheckOutTime, Active, Source, CreatedOn)
+        VALUES (@StudentId, NULL, @DayTs, NULL, 1, @In, @Out, 1, N'BIOMETRIC', GETDATE());
+    `);
+}
+
+module.exports = {
+  ensureDevice,
+  markDeviceConnected,
+  markDeviceSynced,
+  startSyncLog,
+  finishSyncLog,
+  loadMappings,
+  insertRawPunches,
+  loadRawPunches,
+  upsertBiometricDay,
+  INSERT_BATCH,
+};
