@@ -9,6 +9,7 @@ const bio = require("../services/biometricService");
 const repo = require("../services/biometric/biometricRepo");
 const calc = require("../services/biometric/attendanceCalc");
 const mapping = require("../services/biometric/biometricMappingService");
+const { runDeviceJobsExclusive } = require("../services/biometric/deviceJobService");
 const {
   runSync,
   isSyncRunning,
@@ -209,6 +210,20 @@ exports.sync = wrap(async (req, res) => {
   const deviceId = await configuredDeviceId(pool);
   const result = await runSync({ pool, deviceId });
   res.status(result.status === "FAILED" ? 502 : 200).json(result);
+});
+
+/** Device push queue: counts per status and latest jobs. No names. */
+exports.deviceJobs = wrap(async (req, res) => {
+  const pool = await connectDB();
+  const deviceId = await configuredDeviceId(pool);
+  res.json(await repo.listDeviceJobs(pool, deviceId));
+});
+
+/** Run the queue now (same rules as the timer). */
+exports.runDeviceJobs = wrap(async (req, res) => {
+  const pool = await connectDB();
+  const deviceId = await configuredDeviceId(pool);
+  res.json(await runDeviceJobsExclusive(pool, deviceId));
 });
 
 exports.syncHistory = wrap(async (req, res) => {

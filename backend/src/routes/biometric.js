@@ -30,6 +30,8 @@ router.put("/users/:id/map", c.changeMapping);
 
 // Sync and logs
 router.post("/sync", c.sync);
+router.get("/device-jobs", c.deviceJobs);
+router.post("/device-jobs/run", c.runDeviceJobs);
 router.get("/sync/history", c.syncHistory);
 router.get("/logs", c.rawLogs);
 

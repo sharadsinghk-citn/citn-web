@@ -203,7 +203,104 @@ async function replaceBiometricRange(pool, from, to, rows) {
   }
 }
 
+/** Queue a device-user write for a student. A duplicate pending job is not added twice. */
+async function insertDeviceJob(pool, { deviceId, studentId }) {
+  await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .input("s", sql.Int, studentId)
+    .input("a", sql.NVarChar(20), "UPSERT_USER")
+    .query(`
+      IF NOT EXISTS (SELECT 1 FROM dbo.BiometricDeviceJobs
+                      WHERE DeviceId = @d AND StudentId = @s AND Action = @a AND Status = 'PENDING')
+        INSERT INTO dbo.BiometricDeviceJobs (DeviceId, StudentId, Action, Status)
+        VALUES (@d, @s, @a, 'PENDING');
+    `);
+}
+
+/** Pending jobs that still have attempts left. Names are read from StudentRegistration. */
+async function loadPendingDeviceJobs(pool, deviceId, maxAttempts, limit = 20) {
+  const r = await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .input("max", sql.Int, maxAttempts)
+    .input("lim", sql.Int, limit)
+    .query(`
+      SELECT TOP (@lim) j.Id, j.StudentId, j.Attempts,
+             sr.StudentFirstName, sr.StudentLastName, sr.RegistrationNumber
+        FROM dbo.BiometricDeviceJobs j
+        LEFT JOIN dbo.StudentRegistration sr ON sr.StudentId = j.StudentId
+       WHERE j.DeviceId = @d AND j.Status = 'PENDING' AND j.Attempts < @max
+       ORDER BY j.Id;
+    `);
+  return r.recordset;
+}
+
+async function markDeviceJob(pool, id, { status, attempts, error }) {
+  await pool
+    .request()
+    .input("id", sql.Int, id)
+    .input("st", sql.NVarChar(20), status)
+    .input("at", sql.Int, attempts)
+    .input("err", sql.NVarChar(500), error || null)
+    .query(`
+      UPDATE dbo.BiometricDeviceJobs
+         SET Status = @st, Attempts = @at, LastError = @err, UpdatedOn = GETDATE(),
+             DoneOn = CASE WHEN @st = 'DONE' THEN GETDATE() ELSE DoneOn END
+       WHERE Id = @id;
+    `);
+}
+
+/**
+ * Map device user -> student after the device write succeeded. Never maps by name.
+ * Refuses (throws) if that device user is already mapped to a different student.
+ */
+async function ensureDeviceMapping(pool, { deviceId, studentId, deviceUserId, registrationNumber }) {
+  await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .input("s", sql.Int, studentId)
+    .input("u", sql.NVarChar(20), deviceUserId)
+    .input("rn", sql.NVarChar(50), registrationNumber || null)
+    .query(`
+      IF EXISTS (SELECT 1 FROM dbo.BiometricUsers
+                  WHERE DeviceId = @d AND DeviceUserId = @u AND StudentId IS NOT NULL AND StudentId <> @s)
+        THROW 51001, 'DEVICE_USER_CONFLICT', 1;
+      IF EXISTS (SELECT 1 FROM dbo.BiometricUsers WHERE DeviceId = @d AND DeviceUserId = @u)
+        UPDATE dbo.BiometricUsers
+           SET StudentId = @s, RegistrationNumber = @rn, UpdatedOn = GETDATE()
+         WHERE DeviceId = @d AND DeviceUserId = @u;
+      ELSE
+        INSERT INTO dbo.BiometricUsers (DeviceId, DeviceUserId, StudentId, RegistrationNumber)
+        VALUES (@d, @u, @s, @rn);
+    `);
+}
+
+/** Counts per status plus the latest jobs. No names: only ids, status and error codes. */
+async function listDeviceJobs(pool, deviceId, limit = 50) {
+  const counts = await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .query(`SELECT Status, COUNT(*) AS Cnt FROM dbo.BiometricDeviceJobs WHERE DeviceId = @d GROUP BY Status;`);
+  const jobs = await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .input("lim", sql.Int, limit)
+    .query(`
+      SELECT TOP (@lim) Id, StudentId, Status, Attempts, LastError, CreatedOn, UpdatedOn, DoneOn
+        FROM dbo.BiometricDeviceJobs
+       WHERE DeviceId = @d
+       ORDER BY Id DESC;
+    `);
+  return { counts: counts.recordset, jobs: jobs.recordset };
+}
+
 module.exports = {
+  insertDeviceJob,
+  loadPendingDeviceJobs,
+  markDeviceJob,
+  ensureDeviceMapping,
+  listDeviceJobs,
   ensureDevice,
   markDeviceConnected,
   markDeviceSynced,

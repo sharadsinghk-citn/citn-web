@@ -1568,6 +1568,16 @@ exports.addStudent = async (req, res) => {
       throw txErr;
     }
 
+    // Device push (optional): queue the student for the biometric device.
+    // Never fails the registration; the worker retries when the device is reachable.
+    try {
+      const { enqueueDeviceUser } = require("../services/biometric/deviceJobService");
+      const { connectDB } = require("../config/db");
+      await enqueueDeviceUser({ pool: await connectDB(), studentId });
+    } catch (devErr) {
+      console.error("Biometric device queue error (registration kept):", devErr.message);
+    }
+
     res.json({
       message: "Student registered & login created",
       studentId,
