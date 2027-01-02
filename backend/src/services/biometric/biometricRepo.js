@@ -295,7 +295,33 @@ async function listDeviceJobs(pool, deviceId, limit = 50) {
   return { counts: counts.recordset, jobs: jobs.recordset };
 }
 
+/**
+ * True if this device ID would clash with another student, so the device user must not be written.
+ * Checks (a) device mappings and (b) every other registration whose number ends with the same digits.
+ * Conservative: a clash with any other registration blocks the write, even if that student is not yet on the device.
+ */
+async function findDeviceIdCollision(pool, { deviceId, studentId, deviceUserId }) {
+  const mapped = await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .input("s", sql.Int, studentId)
+    .input("u", sql.NVarChar(20), deviceUserId)
+    .query(`SELECT COUNT(*) AS Cnt FROM dbo.BiometricUsers
+             WHERE DeviceId = @d AND DeviceUserId = @u AND (StudentId IS NULL OR StudentId <> @s);`);
+  if ((mapped.recordset[0]?.Cnt || 0) > 0) return true;
+
+  const regs = await pool
+    .request()
+    .input("s", sql.Int, studentId)
+    .input("pat", sql.NVarChar(30), `%${deviceUserId}`)
+    .query(`SELECT RegistrationNumber FROM dbo.StudentRegistration
+             WHERE StudentId <> @s AND RegistrationNumber LIKE @pat;`);
+  // Exact digit check in JS (LIKE can over-match, which is the safe direction here).
+  return regs.recordset.some((r) => String(r.RegistrationNumber || "").replace(/\D/g, "").slice(-4) === deviceUserId);
+}
+
 module.exports = {
+  findDeviceIdCollision,
   insertDeviceJob,
   loadPendingDeviceJobs,
   markDeviceJob,

@@ -47,7 +47,17 @@ function buildUser72({ uid, userId, name, role = 0 }) {
   return b;
 }
 
+/**
+ * Device user ID from a registration number: the last 4 digits.
+ * "CITN/026/2344" -> "2344". Returns null when there are fewer than 4 digits.
+ */
+function deviceIdFromRegistration(registrationNumber) {
+  const digits = String(registrationNumber ?? "").replace(/\D/g, "");
+  return digits.length >= 4 ? digits.slice(-4) : null;
+}
+
 module.exports = {
+  deviceIdFromRegistration,
   buildUser72,
   asciiField,
   CMD_USER_WRQ,

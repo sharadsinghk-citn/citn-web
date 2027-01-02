@@ -8,10 +8,11 @@ const assert = require("node:assert/strict");
 process.env.BIOMETRIC_PUSH_ENABLED = "true";
 const { processDeviceJobs } = require("../src/services/biometric/deviceJobService");
 
-function fakeRepo(jobs) {
-  const log = { marks: [], mappings: [] };
+function fakeRepo(jobs, { collision = false } = {}) {
+  const log = { marks: [], mappings: [], collisionChecks: [] };
   return {
     log,
+    findDeviceIdCollision: async (_p, args) => { log.collisionChecks.push(args); return collision; },
     loadPendingDeviceJobs: async () => jobs.filter((j) => j.Status !== "DONE" && j.Attempts < 5).map((j) => ({ ...j })),
     markDeviceJob: async (_p, id, v) => {
       log.marks.push({ id, ...v });
@@ -36,7 +37,7 @@ function fakeDevice({ online = true, failWith = null } = {}) {
 }
 
 const job = (Id, StudentId, Attempts = 0) => ({
-  Id, StudentId, Attempts, Status: "PENDING", StudentFirstName: "Riya", StudentLastName: "Sharma", RegistrationNumber: "R1",
+  Id, StudentId, Attempts, Status: "PENDING", StudentFirstName: "Riya", StudentLastName: "Sharma", RegistrationNumber: "CITN/026/2344",
 });
 
 test("write disabled: nothing is written and attempts do not change", async () => {
@@ -68,9 +69,9 @@ test("success: user written with uid = studentId, mapping created, job DONE", as
   const r = await processDeviceJobs({ pool: {}, deviceId: 7, deps: { repo, bio: dev } });
   assert.equal(r.written, 2);
   assert.deepEqual(dev.writes.map((w) => w.uid), [101, 102]);
-  assert.equal(dev.writes[0].userId, "101");
+  assert.equal(dev.writes[0].userId, "2344");
   assert.equal(dev.writes[0].name, "Riya Sharma");
-  assert.deepEqual(repo.log.mappings[0], { deviceId: 7, studentId: 101, deviceUserId: "101", registrationNumber: "R1" });
+  assert.deepEqual(repo.log.mappings[0], { deviceId: 7, studentId: 101, deviceUserId: "2344", registrationNumber: "CITN/026/2344" });
   assert.equal(jobs.every((j) => j.Status === "DONE"), true);
 });
 
@@ -107,4 +108,26 @@ test("StudentId above 65535 is FAILED without a device write", async () => {
   assert.equal(r.failed, 1);
   assert.equal(dev.writes.length, 0);
   assert.equal(repo.log.marks[0].error, "ID_OUT_OF_RANGE");
+});
+
+test("device ID collision: nothing written, job FAILED with DEVICE_ID_COLLISION", async () => {
+  process.env.BIOMETRIC_DEVICE_WRITE_ENABLED = "true";
+  const jobs = [job(1, 101)];
+  const repo = fakeRepo(jobs, { collision: true });
+  const dev = fakeDevice();
+  const r = await processDeviceJobs({ pool: {}, deviceId: 1, deps: { repo, bio: dev } });
+  assert.equal(r.failed, 1);
+  assert.equal(dev.writes.length, 0);
+  assert.equal(repo.log.marks[0].error, "DEVICE_ID_COLLISION");
+});
+
+test("registration without 4 digits: FAILED BAD_REGISTRATION_NUMBER, no write", async () => {
+  process.env.BIOMETRIC_DEVICE_WRITE_ENABLED = "true";
+  const jobs = [{ ...job(1, 101), RegistrationNumber: "CITN/2" }];
+  const repo = fakeRepo(jobs);
+  const dev = fakeDevice();
+  const r = await processDeviceJobs({ pool: {}, deviceId: 1, deps: { repo, bio: dev } });
+  assert.equal(r.failed, 1);
+  assert.equal(dev.writes.length, 0);
+  assert.equal(repo.log.marks[0].error, "BAD_REGISTRATION_NUMBER");
 });

@@ -15,7 +15,7 @@
 const db = require("./biometricRepo");
 const bio = require("../biometricService");
 const { getConfiguredDeviceId, runExclusive } = require("./biometricSyncService");
-const { MAX_UID } = require("./deviceUserPayload");
+const { MAX_UID, deviceIdFromRegistration } = require("./deviceUserPayload");
 
 const flag = (name) => String(process.env[name] || "").toLowerCase() === "true";
 const pushEnabled = () => flag("BIOMETRIC_PUSH_ENABLED");
@@ -66,8 +66,21 @@ async function processDeviceJobs({ pool, deviceId, deps = {} }) {
       summary.failed++;
       continue;
     }
+    // Device ID = last 4 digits of the registration number. Slot (uid) = StudentId.
+    const deviceUserId = deviceIdFromRegistration(job.RegistrationNumber);
+    if (!deviceUserId) {
+      await repo.markDeviceJob(pool, job.Id, { status: "FAILED", attempts: job.Attempts, error: "BAD_REGISTRATION_NUMBER" });
+      summary.failed++;
+      continue;
+    }
+    if (await repo.findDeviceIdCollision(pool, { deviceId, studentId: uid, deviceUserId })) {
+      // Never overwrite another student's device user. Admin must resolve this.
+      await repo.markDeviceJob(pool, job.Id, { status: "FAILED", attempts: job.Attempts, error: "DEVICE_ID_COLLISION" });
+      summary.failed++;
+      continue;
+    }
     try {
-      await device.setDeviceUser({ uid, userId: String(uid), name: displayName(job) });
+      await device.setDeviceUser({ uid, userId: deviceUserId, name: displayName(job) });
     } catch (err) {
       const attempts = job.Attempts + 1;
       const status = attempts >= max ? "FAILED" : "PENDING";
@@ -79,7 +92,7 @@ async function processDeviceJobs({ pool, deviceId, deps = {} }) {
     await repo.ensureDeviceMapping(pool, {
       deviceId,
       studentId: uid,
-      deviceUserId: String(uid),
+      deviceUserId,
       registrationNumber: job.RegistrationNumber,
     });
     await repo.markDeviceJob(pool, job.Id, { status: "DONE", attempts: job.Attempts + 1, error: null });
