@@ -33,6 +33,8 @@ router.post("/sync", c.sync);
 router.get("/device-jobs", c.deviceJobs);
 router.post("/device-jobs/run", c.runDeviceJobs);
 router.post("/device-jobs/backfill", c.backfillDeviceJobs);
+router.get("/device/time", c.getDeviceTime);
+router.post("/device/time/sync", c.setDeviceTime);
 router.get("/sync/history", c.syncHistory);
 router.get("/logs", c.rawLogs);
 

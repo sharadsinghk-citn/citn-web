@@ -19,6 +19,7 @@
 const ZKLib = require("node-zklib");
 const { installZklibGuard } = require("./biometric/zklibGuard");
 const { createTCPHeader, decodeTCPHeader } = require("node-zklib/utils");
+const { CMD_GET_TIME, CMD_SET_TIME, decodeDeviceTime, encodeDeviceTime } = require("./biometric/deviceTime");
 const {
   buildUser72,
   CMD_USER_WRQ,
@@ -161,7 +162,7 @@ async function getAttendanceLogs(overrides) {
  * resolves for payloads longer than 8 bytes, so a plain ACK would time out there.
  * Event packets and other replies on the same socket are skipped.
  */
-function sendCommand(tcp, command, data, timeoutMs) {
+function sendCommand(tcp, command, data, timeoutMs, minLength = 16) {
   return new Promise((resolve, reject) => {
     tcp.replyId++;
     const packet = createTCPHeader(command, tcp.sessionId, tcp.replyId, data);
@@ -177,7 +178,8 @@ function sendCommand(tcp, command, data, timeoutMs) {
       if (acc.length < 16) return;
       const header = decodeTCPHeader(acc.subarray(0, 16));
       if (header.commandId === CMD_ACK_OK || header.commandId === CMD_ACK_ERROR) {
-        return finish(resolve, header);
+        if (acc.length < minLength) return; // payload may arrive in a later chunk
+        return finish(resolve, { header, payload: acc.subarray(16) });
       }
       acc = Buffer.alloc(0);
     };
@@ -202,12 +204,36 @@ async function setDeviceUser({ uid, userId, name }, overrides) {
   return withDevice(async (zk) => {
     const tcp = zk.zklibTcp;
     const ack = await sendCommand(tcp, CMD_USER_WRQ, payload, 10000);
-    if (ack.commandId !== CMD_ACK_OK) {
-      throw new BiometricError(`device refused the user write (reply ${ack.commandId})`, "DEVICE");
+    if (ack.header.commandId !== CMD_ACK_OK) {
+      throw new BiometricError(`device refused the user write (reply ${ack.header.commandId})`, "DEVICE");
     }
     // Ask the device to reload its user table. Best effort.
     await sendCommand(tcp, CMD_REFRESHDATA, Buffer.alloc(0), 5000).catch(() => {});
     return { ok: true, uid };
+  }, overrides);
+}
+
+/** Device clock as wall-clock fields (device local time). */
+async function getDeviceTime(overrides) {
+  return withDevice(async (zk) => {
+    const res = await sendCommand(zk.zklibTcp, CMD_GET_TIME, Buffer.alloc(0), 10000, 20);
+    if (res.header.commandId !== CMD_ACK_OK || res.payload.length < 4) {
+      throw new BiometricError("device did not return its clock", "DEVICE");
+    }
+    return decodeDeviceTime(res.payload.readUInt32LE(0));
+  }, overrides);
+}
+
+/** Set the device clock. `fields` are wall-clock fields in the device's local time. */
+async function setDeviceTime(fields, overrides) {
+  const data = Buffer.alloc(4);
+  data.writeUInt32LE(encodeDeviceTime(fields), 0);
+  return withDevice(async (zk) => {
+    const ack = await sendCommand(zk.zklibTcp, CMD_SET_TIME, data, 10000);
+    if (ack.header.commandId !== CMD_ACK_OK) {
+      throw new BiometricError(`device refused the clock set (reply ${ack.header.commandId})`, "DEVICE");
+    }
+    return { ok: true };
   }, overrides);
 }
 
@@ -223,6 +249,8 @@ async function checkConnection(overrides) {
 module.exports = {
   readIfNonEmpty,
   setDeviceUser,
+  getDeviceTime,
+  setDeviceTime,
   BiometricError,
   readConfig,
   withDevice,
