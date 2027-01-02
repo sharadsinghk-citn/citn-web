@@ -154,13 +154,18 @@ async function runSync({ pool, deviceId, repo = defaultRepo, fetchLogs = getAtte
   } finally {
     running = false; // always released, even if the log row could not be written
     if (logId !== null) {
-      await repo.finishSyncLog(pool, logId, {
-        status: summary.status,
-        fetched: summary.fetched,
-        inserted: summary.inserted,
-        skipped: summary.skipped,
-        error: summary.error,
-      });
+      try {
+        await repo.finishSyncLog(pool, logId, {
+          status: summary.status,
+          fetched: summary.fetched,
+          inserted: summary.inserted,
+          skipped: summary.skipped,
+          error: summary.error,
+        });
+      } catch (logErr) {
+        // Do not hide the sync result or break the caller if only the audit-log update failed.
+        console.error("[biometric] could not finish sync log", logId, logErr?.message || logErr);
+      }
     }
   }
 
