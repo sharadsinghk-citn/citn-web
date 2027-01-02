@@ -18,6 +18,14 @@
 
 const ZKLib = require("node-zklib");
 const { installZklibGuard } = require("./biometric/zklibGuard");
+const { createTCPHeader, decodeTCPHeader } = require("node-zklib/utils");
+const {
+  buildUser72,
+  CMD_USER_WRQ,
+  CMD_REFRESHDATA,
+  CMD_ACK_OK,
+  CMD_ACK_ERROR,
+} = require("./biometric/deviceUserPayload");
 
 installZklibGuard();
 
@@ -106,9 +114,20 @@ async function getDeviceInfo(overrides) {
 }
 
 /** Registered users on the device. Normalised to { deviceUserId, name, role }. */
+/**
+ * Empty device: the bulk-read reply comes back empty, which node-zklib cannot parse.
+ * If the device reports a count of 0, return [] without the bulk read. Any other value
+ * (including unknown) still does the normal read.
+ */
+async function readIfNonEmpty(zk, countKey, readFn) {
+  const info = await zk.getInfo().catch(() => null);
+  if (info && info[countKey] === 0) return [];
+  return unwrap(await readFn());
+}
+
 async function getDeviceUsers(overrides) {
   return withDevice(async (zk) => {
-    const rows = unwrap(await zk.getUsers());
+    const rows = await readIfNonEmpty(zk, "userCounts", () => zk.getUsers());
     return rows.map((u) => ({
       deviceUserId: String(u.userId ?? u.uid ?? ""),
       name: (u.name || "").trim(),
@@ -124,7 +143,7 @@ async function getDeviceUsers(overrides) {
  */
 async function getAttendanceLogs(overrides) {
   return withDevice(async (zk) => {
-    const rows = unwrap(await zk.getAttendances());
+    const rows = await readIfNonEmpty(zk, "logCounts", () => zk.getAttendances());
     return rows
       .map((r) => ({
         deviceUserId: String(r.deviceUserId ?? r.userSn ?? ""),
@@ -137,6 +156,61 @@ async function getAttendanceLogs(overrides) {
 }
 
 /** Quick health check for the admin UI. Never throws. */
+/**
+ * Send one command and wait for ACK_OK / ACK_ERROR. node-zklib's requestData() only
+ * resolves for payloads longer than 8 bytes, so a plain ACK would time out there.
+ * Event packets and other replies on the same socket are skipped.
+ */
+function sendCommand(tcp, command, data, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    tcp.replyId++;
+    const packet = createTCPHeader(command, tcp.sessionId, tcp.replyId, data);
+    let acc = Buffer.alloc(0);
+    let timer = null;
+    const finish = (fn, value) => {
+      clearTimeout(timer);
+      tcp.socket.removeListener("data", onData);
+      fn(value);
+    };
+    const onData = (chunk) => {
+      acc = Buffer.concat([acc, chunk]);
+      if (acc.length < 16) return;
+      const header = decodeTCPHeader(acc.subarray(0, 16));
+      if (header.commandId === CMD_ACK_OK || header.commandId === CMD_ACK_ERROR) {
+        return finish(resolve, header);
+      }
+      acc = Buffer.alloc(0);
+    };
+    timer = setTimeout(
+      () => finish(reject, new BiometricError(`device did not reply to command ${command}`, "TIMEOUT")),
+      timeoutMs
+    );
+    tcp.socket.on("data", onData);
+    tcp.socket.write(packet, (err) => {
+      if (err) finish(reject, err);
+    });
+  });
+}
+
+/**
+ * Create or update one device user (uid = userId = the student id).
+ * Only called when BIOMETRIC_DEVICE_WRITE_ENABLED=true. Fingerprint is NOT written here:
+ * the student still enrolls the finger on the device.
+ */
+async function setDeviceUser({ uid, userId, name }, overrides) {
+  const payload = buildUser72({ uid, userId, name });
+  return withDevice(async (zk) => {
+    const tcp = zk.zklibTcp;
+    const ack = await sendCommand(tcp, CMD_USER_WRQ, payload, 10000);
+    if (ack.commandId !== CMD_ACK_OK) {
+      throw new BiometricError(`device refused the user write (reply ${ack.commandId})`, "DEVICE");
+    }
+    // Ask the device to reload its user table. Best effort.
+    await sendCommand(tcp, CMD_REFRESHDATA, Buffer.alloc(0), 5000).catch(() => {});
+    return { ok: true, uid };
+  }, overrides);
+}
+
 async function checkConnection(overrides) {
   try {
     const info = await getDeviceInfo(overrides);
@@ -147,6 +221,8 @@ async function checkConnection(overrides) {
 }
 
 module.exports = {
+  readIfNonEmpty,
+  setDeviceUser,
   BiometricError,
   readConfig,
   withDevice,

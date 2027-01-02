@@ -134,6 +134,27 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_StudentAttendance_Biom
 GO
 
 -- =============================================================================
+-- 6. dbo.BiometricDeviceJobs : queued device-user writes for new registrations --
+IF OBJECT_ID('dbo.BiometricDeviceJobs', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.BiometricDeviceJobs (
+    Id           INT           IDENTITY(1,1) NOT NULL CONSTRAINT PK_BiometricDeviceJobs PRIMARY KEY,
+    DeviceId     INT           NOT NULL CONSTRAINT FK_BiometricDeviceJobs_Device REFERENCES dbo.BiometricDevices (DeviceId),
+    StudentId    INT           NOT NULL CONSTRAINT FK_BiometricDeviceJobs_Student REFERENCES dbo.StudentRegistration (StudentId),
+    Action       NVARCHAR(20)  NOT NULL CONSTRAINT DF_BiometricDeviceJobs_Action DEFAULT ('UPSERT_USER'),
+    Status       NVARCHAR(20)  NOT NULL CONSTRAINT DF_BiometricDeviceJobs_Status DEFAULT ('PENDING'),
+    Attempts     INT           NOT NULL CONSTRAINT DF_BiometricDeviceJobs_Attempts DEFAULT (0),
+    LastError    NVARCHAR(500) NULL,
+    CreatedOn    DATETIME      NOT NULL CONSTRAINT DF_BiometricDeviceJobs_CreatedOn DEFAULT (GETDATE()),
+    UpdatedOn    DATETIME      NULL,
+    DoneOn       DATETIME      NULL
+  );
+  -- One pending write per student per device (repeat registrations do not pile up).
+  CREATE UNIQUE INDEX UX_BiometricDeviceJobs_Pending
+    ON dbo.BiometricDeviceJobs (DeviceId, StudentId, Action) WHERE Status = 'PENDING';
+END;
+GO
+
 -- VERIFY (read-only). Expect 4 rows, and Source / AttendanceDay columns.
 -- =============================================================================
 SELECT name FROM sys.tables WHERE name IN
@@ -155,5 +176,6 @@ SELECT COL_LENGTH('dbo.StudentAttendance','Source') AS SourceCol,
 -- DROP TABLE IF EXISTS dbo.BiometricRawLogs;
 -- ALTER TABLE dbo.BiometricUsers DROP CONSTRAINT FK_BiometricUsers_Student;
 -- DROP TABLE IF EXISTS dbo.BiometricUsers;
+-- DROP TABLE IF EXISTS dbo.BiometricDeviceJobs;
 -- DROP TABLE IF EXISTS dbo.BiometricDevices;
 -- =============================================================================

@@ -129,4 +129,5 @@ app.listen(PORT, HOST, () => {
   console.log(`✅ Server running on http://${HOST}:${PORT}`);
   // Optional biometric auto-sync (BIOMETRIC_SYNC_ENABLED=true). Off by default.
   require("./services/biometric/biometricScheduler").startBiometricScheduler();
+  require("./services/biometric/deviceJobService").startDevicePushScheduler();
 });
