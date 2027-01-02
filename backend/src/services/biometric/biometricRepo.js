@@ -330,7 +330,57 @@ async function findStudentMapping(pool, { deviceId, studentId }) {
   return r.recordset[0] || null;
 }
 
+// Fixed SQL fragments (no user input). Eligible = active registration with a registration number.
+const BF_FROM = `
+  FROM dbo.StudentRegistration sr
+ WHERE sr.Active = 1
+   AND sr.RegistrationNumber IS NOT NULL
+   AND LTRIM(RTRIM(sr.RegistrationNumber)) <> ''`;
+const BF_MAPPED = `EXISTS (SELECT 1 FROM dbo.BiometricUsers u WHERE u.DeviceId = @d AND u.StudentId = sr.StudentId)`;
+const BF_HAS_JOB = `EXISTS (SELECT 1 FROM dbo.BiometricDeviceJobs j WHERE j.DeviceId = @d AND j.StudentId = sr.StudentId)`;
+
+/** Dry-run numbers for the backfill. Writes nothing. */
+async function backfillCounts(pool, deviceId) {
+  const r = await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .query(`
+      SELECT COUNT(*) AS Eligible,
+             SUM(CASE WHEN ${BF_MAPPED} THEN 1 ELSE 0 END) AS AlreadyMapped,
+             SUM(CASE WHEN NOT ${BF_MAPPED} AND ${BF_HAS_JOB} THEN 1 ELSE 0 END) AS AlreadyQueued,
+             SUM(CASE WHEN NOT ${BF_MAPPED} AND NOT ${BF_HAS_JOB} THEN 1 ELSE 0 END) AS ToQueue
+      ${BF_FROM};
+    `);
+  const row = r.recordset[0] || {};
+  return {
+    eligible: row.Eligible || 0,
+    alreadyMapped: row.AlreadyMapped || 0,
+    alreadyQueued: row.AlreadyQueued || 0,
+    toQueue: row.ToQueue || 0,
+  };
+}
+
+/**
+ * Queue every eligible student who is not mapped and has no job yet.
+ * Idempotent: running it again adds nothing new. Returns the number of rows inserted.
+ */
+async function backfillQueue(pool, deviceId) {
+  const r = await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .query(`
+      INSERT INTO dbo.BiometricDeviceJobs (DeviceId, StudentId, Action, Status)
+      SELECT @d, sr.StudentId, 'UPSERT_USER', 'PENDING'
+      ${BF_FROM}
+        AND NOT ${BF_MAPPED}
+        AND NOT ${BF_HAS_JOB};
+    `);
+  return r.rowsAffected?.[0] || 0;
+}
+
 module.exports = {
+  backfillCounts,
+  backfillQueue,
   findStudentMapping,
   findDeviceIdCollision,
   insertDeviceJob,

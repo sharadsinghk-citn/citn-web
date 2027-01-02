@@ -226,6 +226,20 @@ exports.runDeviceJobs = wrap(async (req, res) => {
   res.json(await runDeviceJobsExclusive(pool, deviceId));
 });
 
+/**
+ * Queue existing active students for the device. Dry run by default: send { "dryRun": false } to queue.
+ * Queueing does not write to the device. The worker still needs BIOMETRIC_DEVICE_WRITE_ENABLED=true.
+ */
+exports.backfillDeviceJobs = wrap(async (req, res) => {
+  const pool = await connectDB();
+  const deviceId = await configuredDeviceId(pool);
+  const dryRun = req.body?.dryRun !== false;
+  const counts = await repo.backfillCounts(pool, deviceId);
+  if (dryRun) return res.json({ dryRun: true, ...counts });
+  const queued = await repo.backfillQueue(pool, deviceId);
+  res.json({ dryRun: false, ...counts, queued });
+});
+
 exports.syncHistory = wrap(async (req, res) => {
   const pool = await connectDB();
   const r = await pool.request().query(`
