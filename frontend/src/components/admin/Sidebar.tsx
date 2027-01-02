@@ -19,6 +19,7 @@ import {
   ClipboardCheck,
   Images,
   MessageSquareShare,
+  Fingerprint,
 } from "lucide-react";
 import { isDecorationsActive } from "@/components/christmas/christmas-config";
 
@@ -109,6 +110,17 @@ const menuItems = [
       { title: "Queue & Logs", href: "/admin/communications?tab=queue" },
       { title: "Consent & Opt-Outs", href: "/admin/communications?tab=preferences" },
       { title: "Gateway Settings", href: "/admin/communications?tab=settings" },
+    ],
+  },
+  {
+    title: "Biometric Attendance",
+    href: "/admin/biometric",
+    icon: <Fingerprint size={18} />,
+    subItems: [
+      { title: "Device & Sync", href: "/admin/biometric?tab=device" },
+      { title: "Users & Mapping", href: "/admin/biometric?tab=users" },
+      { title: "Attendance & Report", href: "/admin/biometric?tab=attendance" },
+      { title: "Punches & Audit", href: "/admin/biometric?tab=logs" },
     ],
   },
   {
