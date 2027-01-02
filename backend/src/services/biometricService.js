@@ -17,6 +17,9 @@
  */
 
 const ZKLib = require("node-zklib");
+const { installZklibGuard } = require("./biometric/zklibGuard");
+
+installZklibGuard();
 
 class BiometricError extends Error {
   constructor(message, code, cause) {
