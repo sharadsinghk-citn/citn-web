@@ -1,114 +1,143 @@
-# OpenWA WhatsApp Gateway for CITN (no Docker)
+# OpenWA WhatsApp Gateway for CITN: no Docker, Supabase Postgres
 
-OpenWA is bundled in this repo at [`openwa/`](../openwa) (source from
-`sharadsinghk-citn/OpenWA`, Docker files removed). It runs as a normal Node.js process next to
-the CITN backend. The CITN admin portal manages its WhatsApp session, and the backend talks to it
-server-to-server with a session-scoped key.
+This is the single setup guide for the OpenWA WhatsApp gateway that runs next to the CITN portal.
+It uses **no Docker**, **no Chromium**, and **no Visual Studio**. The database is **Supabase Postgres**.
 
 ```
-Admin browser ──► CITN frontend (Communications › Overview)
-                    │  /api/admin/communication/openwa/*   (JWT admin)
-                    ▼
-               CITN backend ── X-API-Key (server-only) ──► OpenWA API  :2785
-               (messaging + status)                         │  Baileys engine (no Chromium)
-                                                            ▼
-                                                   WhatsApp (QR-linked account)
-Admin browser ──► "Open full OpenWA dashboard" (OPENWA_DASHBOARD_URL, separate login)
+citn.in (frontend) ─► https://api.citn.in (Cloudflare Tunnel) ─► CITN backend :5000
+                                                                      │  127.0.0.1:2785 (server to server)
+                                                                      ▼
+Admin browser ─► https://openwa.citn.in (Cloudflare Tunnel) ─► OpenWA :2785 ─► Supabase Postgres (schema "openwa")
 ```
 
-## 1. Run OpenWA (no Docker)
+Source: `openwa/` in this repository (vendored from `sharadsinghk-citn/OpenWA`, v0.43.1, Docker files removed).
 
-Requirements: Node.js `>= 22.19`. On Linux, glibc `>= 2.34` (for the `better-sqlite3` prebuild).
+---
+
+## 0. What you need (one time)
+
+| Item | Why | Check |
+|---|---|---|
+| Node.js **22.19 or newer** (22 LTS) | OpenWA runtime | `node -v` shows `v22.x` |
+| Supabase project | Database for OpenWA | Dashboard opens, project is **Active** |
+| Supabase **Session pooler** connection details | Host, user, password | See step 2 below |
+| Internet access | WhatsApp servers, Supabase | Browser opens `https://web.whatsapp.com` |
+
+Install Node 22 LTS from https://nodejs.org (Windows `.msi`). Leave "Automatically install the necessary tools" **unchecked**.
+Open a **new** terminal after installing and confirm `node -v`.
+
+> If you use nvm/fnm, run `fnm install 22` and `fnm use 22` in the same terminal before you start.
+
+---
+
+## 1. Supabase: create the schema (one time)
+
+1. In Supabase, open **SQL Editor** and run:
+   ```sql
+   CREATE SCHEMA IF NOT EXISTS openwa;
+   ```
+   OpenWA keeps its tables in this schema, so they stay out of Supabase's public API.
+2. Get the connection details: **Project Settings → Database → Connection string → Session pooler**.
+   - Host looks like `aws-0-<region>.pooler.supabase.com`
+   - Port `5432`
+   - User looks like `postgres.<project-ref>`
+   - Password is the database password you set when creating the project (reset it there if you lost it)
+3. Keep these values private. Do not paste them into chat or commit them.
+
+---
+
+## 2. Configure OpenWA
+
+The first start creates `openwa\.env` from `openwa\.env.supabase.example`. Open `openwa\.env` in Notepad and set:
+
+```
+DATABASE_HOST=aws-0-<region>.pooler.supabase.com
+DATABASE_USERNAME=postgres.<project-ref>
+DATABASE_PASSWORD=<your database password>
+```
+
+Everything else is already set: Postgres for data and main, schema `openwa`, SSL on, synchronize off,
+Baileys engine, loopback bind, and the Cloudflare proxy settings.
+
+Until these values are real, the start script stops and tells you what to change.
+
+---
+
+## 3. Run OpenWA
+
+### Windows (recommended)
+
+```bat
+cd E:\citn-web\openwa
+run-local.bat
+```
+
+The first run takes a few minutes: it installs dependencies (`npm ci`), builds the server and the
+dashboard, runs the preflight check, and starts OpenWA in its own window. Keep that window open.
+
+### Linux / macOS / WSL
 
 ```bash
 cd openwa
-./run-local.sh start     # creates openwa/.env, npm ci, builds API + dashboard, starts in background
-# Windows: run-local.bat (foreground, its own window)
+./run-local.sh start     # start in background and wait until ready
 ./run-local.sh status    # readiness check
 ./run-local.sh stop
 ```
 
-- Dashboard and API: `http://127.0.0.1:2785`
-- Bootstrap admin key: `openwa/data/.api-key` (printed once in `openwa/data/openwa.log` on first boot)
-- The engine is Baileys (WebSocket, no Chromium). Data lives in `openwa/data/` (SQLite).
-- `openwa/.env` and `openwa/data/` are git-ignored. Never commit them.
+### What the preflight checks
 
-## 2. Connect OpenWA to the CITN backend
+`npm run preflight` runs automatically before every start. It checks, in plain words:
 
-Run the OpenWA setup script. It creates a session named `citn-web`, creates a key scoped to that
-one session, and writes only the OpenWA keys into `backend/.env` (mode `0600`):
+- Node version (22.19+)
+- dependencies, build output, dashboard build
+- every database value is filled in (no `REPLACE_ME` left)
+- `DATABASE_SSL=true` for a remote host, `DATABASE_SYNCHRONIZE=false`, and a valid schema name
+- the database host is reachable on the network
 
-```bash
-cd openwa
-node scripts/citn-web-setup.mjs --citn-web-dir .. --openwa-url http://127.0.0.1:2785 --admin-key-file data/.api-key
+A failed check prints `FAIL` lines with the fix. Nothing is started.
+
+### Verify
+
+- Local dashboard: http://127.0.0.1:2785
+- Health: http://127.0.0.1:2785/api/health/ready should show `"status":"ok"` for `mainDatabase` and `dataDatabase`.
+- Admin API key: `openwa\data\.api-key`. Treat it like a password.
+
+---
+
+## 4. Connect OpenWA to the CITN backend
+
+Run the setup script once. It creates the `citn-web` session in OpenWA and writes the CITN backend settings:
+
+```bat
+cd E:\citn-web\openwa
+npm run setup:citn-web -- --citn-web-dir E:\citn-web --openwa-url http://127.0.0.1:2785 --admin-key-file data\.api-key
 ```
 
-Then set, in `backend/.env` (already written by the script, except the dashboard URL):
+This writes `backend\.env` (mode 0600, git-ignored) with `OPENWA_BASE_URL`, `OPENWA_API_KEY`,
+`OPENWA_SESSION_ID`, and `OPENWA_SESSION_NAME`. Restart the CITN backend after it runs.
 
-| Variable | Purpose |
-| :--- | :--- |
-| `OPENWA_ENABLED` | `true` to use the gateway (`false` turns it off) |
-| `OPENWA_BASE_URL` | Server-side URL of OpenWA (never sent to the browser) |
-| `OPENWA_API_KEY` | Session-scoped operator key (server only) |
-| `OPENWA_SESSION_ID` | UUID of the `citn-web` session |
-| `OPENWA_SESSION_NAME` | `citn-web` |
-| `OPENWA_TIMEOUT_MS` | Request timeout, default `20000` |
-| `OPENWA_DASHBOARD_URL` | URL the **admin's browser** uses for the OpenWA dashboard link |
+The backend talks to OpenWA over `X-API-Key` on the server side. The key never reaches the browser.
 
-Restart the CITN backend after changing `backend/.env`.
+---
 
-## 3. Pair the WhatsApp account (from the CITN portal)
+## 5. Pair the WhatsApp number
 
-1. Open **Admin → Communications → Overview**. The **OpenWA WhatsApp Gateway** panel shows the live state.
-2. Click **Start session**. When OpenWA needs a scan, the QR code appears in the panel and refreshes
-   automatically.
-3. On the phone, open WhatsApp → Linked devices → Link a device, and scan the code.
-4. The state changes to **Connected** and the linked number is shown.
+1. Open the CITN admin portal: **Communications → Overview → OpenWA WhatsApp Gateway**.
+2. Click **Start session**, then scan the QR code with WhatsApp on the phone
+   (**Settings → Linked devices → Link a device**).
+3. The panel shows **connected** when it is done. Pairing needs internet access from this machine.
 
-Also available from the panel: **Stop session**, **Log out & unlink** (a new scan is then needed),
-and **Open full OpenWA dashboard** (opens in a new tab, where the full OpenWA admin UI is available).
+If the QR does not appear, check `openwa\data\openwa.log` for the last lines and confirm the internet connection.
 
-The panel talks only to `/api/admin/communication/openwa/*`. The CITN backend proxies those calls to
-OpenWA, so the API key never reaches the browser:
+---
 
-| Method | Route | Action |
-| :--- | :--- | :--- |
-| GET | `/api/admin/communication/openwa/status` | Session state, linked number, last error |
-| GET | `/api/admin/communication/openwa/qr` | QR as a PNG data URL (only while pairing) |
-| POST | `/api/admin/communication/openwa/session/start` | Start the session |
-| POST | `/api/admin/communication/openwa/session/stop` | Stop the session |
-| POST | `/api/admin/communication/openwa/session/logout` | Log out and unlink |
+## 6. Production: citn.in and api.citn.in (Cloudflare Tunnel, Windows)
 
-## 4. How messages flow
-
-- Messages go from the CITN backend through the existing `OpenWaProvider`. It calls
-  `/api/messages/sendText` and `/health`, and OpenWA maps those legacy URLs to its
-  `citn-web` compatibility routes. No provider change is needed on the citn side.
-- If the session is stopped or not linked, the send fails with `OPENWA_SESSION_INACTIVE`, which is
-  **retryable**. The queue job waits or uses the configured SMS fallback. It is not marked as a
-  permanently failed number.
-- An invalid WhatsApp number is still a permanent failure (`INVALID_WHATSAPP_NUMBER`).
-- A timeout after transmit is still `AMBIGUOUS`, so a message is never sent twice.
-
-## 4b. Production: citn.in + api.citn.in (Cloudflare Tunnel, Windows)
-
-Topology on the CITN machine (`E:\citn-web`):
-
-```
-citn.in (frontend, hosted) ──► Next.js server proxy ──► https://api.citn.in ──(tunnel)──► backend :5000
-                                                                                           │ 127.0.0.1:2785
-Admin browser ──────────────────────────────────────────────► https://openwa.citn.in ──(tunnel)──► OpenWA :2785 (dashboard)
-```
-
-The frontend needs no change: `/api/admin/communication/*` on citn.in is proxied to `BACKEND_URL`
-(`https://api.citn.in`), and the backend reaches OpenWA on loopback. The browser only needs the
-OpenWA dashboard hostname.
-
-1. **`openwa/.env`** (created from `.env.local.example`): `TRUSTED_PROXIES=127.0.0.1/32,::1`,
-   `BIND_HOST=127.0.0.1`, `BASE_URL=https://openwa.citn.in`.
-2. **`backend/.env`**: `OPENWA_BASE_URL=http://127.0.0.1:2785` (server-to-server, no tunnel) and
+1. **`openwa\.env`**: `TRUSTED_PROXIES=127.0.0.1/32,::1`, `BIND_HOST=127.0.0.1`,
+   `BASE_URL=https://openwa.citn.in`. (The template already has these.)
+2. **`backend\.env`**: `OPENWA_BASE_URL=http://127.0.0.1:2785` (server to server, no tunnel) and
    `OPENWA_DASHBOARD_URL=https://openwa.citn.in`.
-3. **Cloudflare Tunnel**: add an ingress rule for the dashboard hostname, then create its DNS record:
+3. **Cloudflare Tunnel ingress**: add the dashboard hostname next to the API hostname:
    ```yaml
    # %USERPROFILE%\.cloudflared\config.yml
    tunnel: <your-citn-api-tunnel-uuid>
@@ -120,37 +149,40 @@ OpenWA dashboard hostname.
        service: http://127.0.0.1:2785
      - service: http_status:404
    ```
-   ```bat
-   cloudflared tunnel route dns citn-api openwa.citn.in
-   ```
-   If the tunnel is managed from the Zero Trust dashboard instead, add a public hostname
-   `openwa.citn.in` → `HTTP` → `127.0.0.1:2785` there.
-4. **Protect the dashboard hostname.** The OpenWA dashboard and API are protected by an API key,
-   but put a Cloudflare Access policy on `openwa.citn.in` (only the admin emails) as well.
-5. **Start everything**: `start-backend-online.bat` now also opens an **OpenWA Gateway** window
-   (`openwa\run-local.bat`), then the backend, worker and tunnel. `stop-backend-online.bat` stops
-   all Node processes, including OpenWA.
-6. **Pair the WhatsApp number** from citn.in: **Communications → Overview → OpenWA WhatsApp
-   Gateway → Start session**, then scan the QR.
+   Then create the DNS record: `cloudflared tunnel route dns <tunnel-name> openwa.citn.in`.
+   If the tunnel is managed from the Zero Trust dashboard, add a public hostname `openwa.citn.in`,
+   service `HTTP`, URL `127.0.0.1:2785`.
+4. **Protect the dashboard hostname** with a Cloudflare Access policy that allows only admin emails.
+   The API key protects the API, but Access is the second lock.
+5. **Start everything**: `start-backend-online.bat` opens the **OpenWA Gateway** window first, then the
+   backend, worker and tunnel. `stop-backend-online.bat` stops all Node processes, including OpenWA.
+6. **Check from outside**: `https://openwa.citn.in/api/health/ready` should return `"status":"ok"`
+   once the tunnel and OpenWA are running.
 
-Check from outside: `https://openwa.citn.in/api/health/ready` should return `{"status":"ok",...}`
-once the tunnel and OpenWA are running.
+---
 
-## 5. Tests
+## 7. Troubleshooting
 
-```bash
-cd backend
-npm run test:openwa     # 14 tests: unit (fake OpenWA) + live (real OpenWA from backend/.env)
-```
+| Symptom | Fix |
+|---|---|
+| `Node.js 22.19+ is required` | Install Node 22 LTS, open a **new** terminal, run `node -v`. |
+| `STOP: Open openwa\.env ... REPLACE_ME` | Fill `DATABASE_HOST`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` from Supabase. |
+| `Cannot reach <host>:5432 (ENOTFOUND)` | The host was copied wrong. Copy it again from Supabase **Connect → Session pooler**. |
+| `Cannot reach ... (ETIMEDOUT)` | Check internet and firewall. Try port `6543` (Transaction pooler) only if your project uses it. |
+| Password authentication failed | Reset the database password in Supabase, update `DATABASE_PASSWORD`, run again. |
+| `schema "openwa" does not exist` | Run step 1 (`CREATE SCHEMA IF NOT EXISTS openwa;`). |
+| SSL or certificate error | Keep `DATABASE_SSL=true`. Only if your network intercepts TLS, set `DATABASE_SSL_REJECT_UNAUTHORIZED=false` temporarily. |
+| Dashboard page is blank | Run `npm run dashboard:build`, then start again. |
+| Port 2785 already in use | Another OpenWA is running. Use `run-local.bat`'s window, or `run-local.sh stop`. |
+| `npm ci` fails with a native module error | This setup has no native build step. Delete `openwa\node_modules`, run `npm ci` again, and send the last 30 lines if it still fails. |
 
-The live tests only read state and run `start` and `stop` on the `citn-web` session. They never
-send a WhatsApp message.
+---
 
-## 6. Limits to know
+## 8. Limits and notes
 
-- WhatsApp must be reachable from the machine running OpenWA (its WebSocket to WhatsApp servers).
-  Without internet access there is no QR code. The API, dashboard and portal integration all still
-  work and can be verified.
-- Run only one OpenWA per WhatsApp account. Do not run a second copy of the same `citn-web` session.
-- The upstream OpenWA source still contains an optional Docker-orchestration module. It is disabled
-  unless `DOCKER_HOST` or `DOCKER_ALLOW_LOCAL_SOCKET` is set, and nothing in this setup needs Docker.
+- **Privacy:** with Supabase, WhatsApp message data, phone numbers and webhook payloads are stored on
+  Supabase servers, outside this machine. Decide that with the institute's data policy.
+- **Supabase free projects** can pause after inactivity. A paused project stops OpenWA until it is resumed.
+- **Backups:** Supabase backups follow your Supabase plan. Keep `openwa\data\.api-key` and `openwa\.env` in a
+  safe place, because they are not in the database.
+- **Tests:** `npm run test:openwa` in `backend/` covers the CITN gateway code (14 tests, no live device or WhatsApp needed).
