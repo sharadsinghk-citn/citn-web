@@ -8,3 +8,5 @@ Dockerfile* text eol=lf
 # Windows checkout (core.autocrlf=true) makes the PGDG key unreadable and the production stage's
 # `apt-get update` fails with NO_PUBKEY 7FCC7D46ACCC4CF8 / "repository is not signed".
 *.asc       text eol=lf
+# Windows batch files must keep CRLF: cmd.exe mis-parses goto/labels in LF-only files.
+*.bat       text eol=crlf
