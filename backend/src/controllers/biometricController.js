@@ -9,7 +9,9 @@ const bio = require("../services/biometricService");
 const repo = require("../services/biometric/biometricRepo");
 const calc = require("../services/biometric/attendanceCalc");
 const mapping = require("../services/biometric/biometricMappingService");
-const { runDeviceJobsExclusive } = require("../services/biometric/deviceJobService");
+const { runDeviceJobsExclusive, writeEnabled } = require("../services/biometric/deviceJobService");
+const { runExclusive: runDeviceLock } = require("../services/biometric/biometricSyncService");
+const timeUtil = require("../services/biometric/deviceTime");
 const {
   runSync,
   isSyncRunning,
@@ -238,6 +240,43 @@ exports.backfillDeviceJobs = wrap(async (req, res) => {
   if (dryRun) return res.json({ dryRun: true, ...counts });
   const queued = await repo.backfillQueue(pool, deviceId);
   res.json({ dryRun: false, ...counts, queued });
+});
+
+/** Device clock vs server clock (IST). Read-only. */
+exports.getDeviceTime = wrap(async (req, res) => {
+  const device = await bio.getDeviceTime();
+  const server = timeUtil.wallClockParts(new Date(), timeUtil.DEFAULT_TZ);
+  res.json({
+    timezone: timeUtil.DEFAULT_TZ,
+    deviceTime: timeUtil.formatDeviceTime(device),
+    serverTime: timeUtil.formatDeviceTime(server),
+    driftSeconds: timeUtil.driftSeconds(device, server),
+  });
+});
+
+/**
+ * Set the device clock to server time (IST). Needs BIOMETRIC_DEVICE_WRITE_ENABLED=true and { "confirm": true }.
+ * Reads the clock back afterwards so the result is verified.
+ */
+exports.setDeviceTime = wrap(async (req, res) => {
+  if (req.body?.confirm !== true) {
+    return res.status(400).json({ message: 'Send {"confirm": true} to set the device clock to server time.' });
+  }
+  if (!writeEnabled()) {
+    return res.status(403).json({ message: "Device writes are disabled (BIOMETRIC_DEVICE_WRITE_ENABLED=false)." });
+  }
+  const result = await runDeviceLock(async () => {
+    const server = timeUtil.wallClockParts(new Date(), timeUtil.DEFAULT_TZ);
+    await bio.setDeviceTime(server);
+    const after = await bio.getDeviceTime();
+    const serverNow = timeUtil.wallClockParts(new Date(), timeUtil.DEFAULT_TZ);
+    return {
+      deviceTime: timeUtil.formatDeviceTime(after),
+      serverTime: timeUtil.formatDeviceTime(serverNow),
+      driftSeconds: timeUtil.driftSeconds(after, serverNow),
+    };
+  }, { waitMs: 30000 });
+  res.json(result);
 });
 
 exports.syncHistory = wrap(async (req, res) => {
