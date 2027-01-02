@@ -151,6 +151,58 @@ async function upsertBiometricDay(pool, row) {
     `);
 }
 
+
+/** Earliest and latest stored punch for a device, or null when there are none. */
+async function punchBounds(pool, deviceId) {
+  const r = await pool.request().input("d", sql.Int, deviceId).query(`
+    SELECT MIN(PunchDateTime) AS first, MAX(PunchDateTime) AS last
+      FROM dbo.BiometricRawLogs WHERE DeviceId = @d
+  `);
+  const row = r.recordset[0];
+  if (!row || !row.first) return null;
+  return { first: row.first, last: row.last };
+}
+
+/**
+ * Replace every BIOMETRIC attendance row in [from, to) with `rows`, in one
+ * transaction. Rows written by teachers (Source NULL or other) are never touched.
+ * Rows that no longer have a mapped punch on that day are removed.
+ */
+async function replaceBiometricRange(pool, from, to, rows) {
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    await new sql.Request(tx)
+      .input("from", sql.DateTime, from)
+      .input("to", sql.DateTime, to)
+      .query(`
+        DELETE FROM dbo.StudentAttendance
+         WHERE Source = N'BIOMETRIC' AND AttendanceDate >= @from AND AttendanceDate < @to
+      `);
+
+    for (let i = 0; i < rows.length; i += INSERT_BATCH) {
+      const batch = rows.slice(i, i + INSERT_BATCH);
+      const req = new sql.Request(tx);
+      const values = batch.map((row, idx) => {
+        req.input(`s${idx}`, sql.Int, row.studentId);
+        req.input(`d${idx}`, sql.DateTime, row.day);
+        req.input(`in${idx}`, sql.NVarChar(50), row.checkIn);
+        req.input(`out${idx}`, sql.NVarChar(50), row.checkOut);
+        return `(@s${idx}, @d${idx}, @in${idx}, @out${idx})`;
+      });
+      await req.query(`
+        INSERT INTO dbo.StudentAttendance (StudentId, CourseId, AttendanceDate, TimeTableId, Checked, CheckInTime, CheckOutTime, Active, Source, CreatedOn)
+        SELECT v.StudentId, NULL, v.Day, NULL, 1, v.CheckIn, v.CheckOut, 1, N'BIOMETRIC', GETDATE()
+          FROM (VALUES ${values.join(",")}) AS v (StudentId, Day, CheckIn, CheckOut)
+      `);
+    }
+    await tx.commit();
+  } catch (err) {
+    await tx.rollback().catch(() => {});
+    throw err;
+  }
+}
+
 module.exports = {
   ensureDevice,
   markDeviceConnected,
@@ -161,5 +213,7 @@ module.exports = {
   insertRawPunches,
   loadRawPunches,
   upsertBiometricDay,
+  punchBounds,
+  replaceBiometricRange,
   INSERT_BATCH,
 };

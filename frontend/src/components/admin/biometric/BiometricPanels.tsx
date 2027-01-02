@@ -79,6 +79,11 @@ export function DeviceSyncPanel() {
               </span>
             </p>
             {status && !connected && <p className="text-xs text-red-700">{status.connection?.message}</p>}
+            {status && (
+              <p className="text-xs text-slate-500">
+                Auto-sync: {status.autoSync?.enabled ? `on, every ${status.autoSync.intervalSeconds}s` : "off (manual only)"} · Recent days rebuilt on each sync: {status.recomputeWindowDays}
+              </p>
+            )}
             {status?.connection?.ok && (
               <p className="text-xs text-slate-500">
                 Users on device: {status.connection.userCount ?? "—"} · Punches on device: {status.connection.logCount ?? "—"}

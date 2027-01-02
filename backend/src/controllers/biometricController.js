@@ -9,7 +9,16 @@ const bio = require("../services/biometricService");
 const repo = require("../services/biometric/biometricRepo");
 const calc = require("../services/biometric/attendanceCalc");
 const mapping = require("../services/biometric/biometricMappingService");
-const { runSync, isSyncRunning, SyncError } = require("../services/biometric/biometricSyncService");
+const {
+  runSync,
+  isSyncRunning,
+  SyncError,
+  recomputeAll,
+  runExclusive,
+  getConfiguredDeviceId,
+  recomputeWindowDays,
+} = require("../services/biometric/biometricSyncService");
+const { isEnabled: isAutoSyncEnabled, configuredInterval } = require("../services/biometric/biometricScheduler");
 
 const MAX_RANGE_DAYS = 366;
 
@@ -60,14 +69,15 @@ function parseRange(query) {
 }
 
 /** The configured device (BIOMETRIC_DEVICE_IP / PORT), created in the DB on first use. */
-async function configuredDeviceId(pool) {
-  const cfg = bio.readConfig();
-  return repo.ensureDevice(pool, {
-    ip: cfg.ip,
-    port: cfg.port,
-    name: process.env.BIOMETRIC_DEVICE_NAME || "eSSL X2008",
-    model: "eSSL X2008",
-  });
+const configuredDeviceId = (pool) => getConfiguredDeviceId(pool);
+
+/**
+ * After a mapping change, rebuild attendance for all stored punches so the change is
+ * visible at once. Waits up to 60s for a running sync to finish.
+ */
+async function rebuildAfterMapping(pool, deviceId) {
+  const r = await runExclusive(() => recomputeAll({ pool, deviceId }), { waitMs: 60000 });
+  return { daysWritten: r.daysWritten, unmapped: r.unmapped };
 }
 
 // ---- Device ---------------------------------------------------------------
@@ -77,7 +87,14 @@ exports.getStatus = wrap(async (req, res) => {
   const deviceId = await configuredDeviceId(pool);
   const connection = await bio.checkConnection();
   if (connection.ok) await repo.markDeviceConnected(pool, deviceId);
-  res.json({ deviceId, ip: process.env.BIOMETRIC_DEVICE_IP || null, connection, syncRunning: isSyncRunning() });
+  res.json({
+    deviceId,
+    ip: process.env.BIOMETRIC_DEVICE_IP || null,
+    connection,
+    syncRunning: isSyncRunning(),
+    autoSync: { enabled: isAutoSyncEnabled(), intervalSeconds: Math.round(configuredInterval() / 1000) },
+    recomputeWindowDays: recomputeWindowDays(),
+  });
 });
 
 exports.listDevices = wrap(async (req, res) => {
@@ -142,7 +159,7 @@ exports.mapUser = wrap(async (req, res) => {
     studentId: req.body?.studentId ?? null,
     actorId: req.user?.UserId ?? null,
   });
-  res.json(result);
+  res.json({ ...result, recompute: await rebuildAfterMapping(pool, deviceId) });
 });
 
 /** PUT /users/:id/map. Body: { studentId }, or null to unmap. */
@@ -164,13 +181,14 @@ exports.changeMapping = wrap(async (req, res) => {
     err.code = "NOT_FOUND";
     throw err;
   }
+  const deviceId = row.recordset[0].DeviceId;
   const result = await mapping.setMapping(pool, {
-    deviceId: row.recordset[0].DeviceId,
+    deviceId,
     deviceUserId: row.recordset[0].DeviceUserId,
     studentId: req.body?.studentId ?? null,
     actorId: req.user?.UserId ?? null,
   });
-  res.json(result);
+  res.json({ ...result, recompute: await rebuildAfterMapping(pool, deviceId) });
 });
 
 exports.conflicts = wrap(async (req, res) => {

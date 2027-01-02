@@ -7,7 +7,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const calc = require("../src/services/biometric/attendanceCalc");
-const { runSync, isSyncRunning, uniqueDays } = require("../src/services/biometric/biometricSyncService");
+const { runSync, isSyncRunning, uniqueDays, recomputeAll, runExclusive } = require("../src/services/biometric/biometricSyncService");
 
 const at = (h, m, day = 2) => new Date(2027, 0, day, h, m, 0); // local time, Jan 2027
 
@@ -33,6 +33,16 @@ function memoryRepo({ mapping = new Map() } = {}) {
     loadRawPunches: async (_pool, _dev, from, to) => [...raw.values()].filter((p) => p.recordTime >= from && p.recordTime < to),
     loadMappings: async () => mapping,
     upsertBiometricDay: async (_pool, row) => { attendance.set(`${row.studentId}|${calc.dayKey(row.day)}`, row); },
+    punchBounds: async () => {
+      const times = [...raw.values()].map((p) => p.recordTime.getTime());
+      return times.length ? { first: new Date(Math.min(...times)), last: new Date(Math.max(...times)) } : null;
+    },
+    replaceBiometricRange: async (_pool, from, to, rows) => {
+      for (const [k, v] of [...attendance.entries()]) {
+        if (v.day >= from && v.day < to) attendance.delete(k);
+      }
+      for (const row of rows) attendance.set(`${row.studentId}|${calc.dayKey(row.day)}`, row);
+    },
     markDeviceSynced: async () => {},
   };
 }
@@ -189,4 +199,77 @@ test("runSync: a second run while one is in progress is rejected with SYNC_BUSY"
 test("uniqueDays returns sorted local midnights without duplicates", () => {
   const days = uniqueDays([at(18, 0, 3), at(9, 0, 2), at(10, 0, 2)]);
   assert.deepEqual(days.map((d) => calc.dayKey(d)), ["2027-01-02", "2027-01-03"]);
+});
+
+// ---- recompute, mapping changes, locking, scheduler ------------------------
+
+test("mapping added after punches arrived: recomputeAll counts the old punches", async () => {
+  const repo = memoryRepo({ mapping: new Map() }); // nobody mapped yet
+  const punches = [{ deviceUserId: "105", recordTime: at(9, 0, 3) }, { deviceUserId: "105", recordTime: at(17, 0, 3) }];
+  const first = await runSync({ pool: null, deviceId: 7, repo, fetchLogs: async () => punches, now: at(12, 0, 10) });
+  assert.equal(first.status, "PARTIAL");
+  assert.equal(repo.attendance.size, 0);
+
+  repo.loadMappings = async () => MAP; // admin maps device user 105 to student 125
+  const r = await recomputeAll({ pool: null, deviceId: 7, repo, lateAfter: "09:30" });
+  assert.equal(r.daysWritten, 1);
+  const row = [...repo.attendance.values()][0];
+  assert.equal(row.studentId, 125);
+  assert.equal(row.checkIn, "09:00:00");
+  assert.equal(row.checkOut, "17:00:00");
+});
+
+test("unmapping removes that student's biometric rows on recompute", async () => {
+  const mapping = new Map(MAP);
+  const repo = memoryRepo({ mapping });
+  await runSync({ pool: null, deviceId: 7, repo, fetchLogs: async () => [{ deviceUserId: "105", recordTime: at(9, 0, 3) }], now: at(12, 0, 10) });
+  assert.equal(repo.attendance.size, 1);
+
+  mapping.delete("105"); // unmapped
+  await recomputeAll({ pool: null, deviceId: 7, repo });
+  assert.equal(repo.attendance.size, 0);
+});
+
+test("older day that receives new punches is rebuilt, even outside the recent window", async () => {
+  const repo = memoryRepo({ mapping: new Map(MAP) });
+  const old = [{ deviceUserId: "106", recordTime: at(9, 5, 2) }]; // 2 Jan 2027
+  const r = await runSync({ pool: null, deviceId: 7, repo, fetchLogs: async () => old, now: at(12, 0, 20) }); // 18 days later
+  assert.equal(r.status, "SUCCESS");
+  assert.equal(repo.attendance.size, 1);
+});
+
+test("device clock ahead of server clock: punches are still rebuilt", async () => {
+  const repo = memoryRepo({ mapping: new Map(MAP) });
+  const future = [{ deviceUserId: "105", recordTime: at(9, 0, 15) }];
+  await runSync({ pool: null, deviceId: 7, repo, fetchLogs: async () => future, now: at(12, 0, 1) });
+  assert.equal(repo.attendance.size, 1);
+});
+
+test("runExclusive: rejects with SYNC_BUSY when no wait is allowed, waits when allowed", async () => {
+  let release;
+  const holder = runExclusive(() => new Promise((r) => { release = r; }));
+  await assert.rejects(runExclusive(async () => 1), (e) => e.code === "SYNC_BUSY");
+
+  const waiter = runExclusive(async () => "after", { waitMs: 5000 });
+  setTimeout(() => release("done"), 50);
+  assert.equal(await holder, "done");
+  assert.equal(await waiter, "after");
+  assert.equal(isSyncRunning(), false);
+});
+
+test("scheduler is off unless BIOMETRIC_SYNC_ENABLED=true", () => {
+  const { startBiometricScheduler, configuredInterval } = require("../src/services/biometric/biometricScheduler");
+  const before = process.env.BIOMETRIC_SYNC_ENABLED;
+  const silent = { log() {}, error() {} };
+  try {
+    delete process.env.BIOMETRIC_SYNC_ENABLED;
+    assert.equal(startBiometricScheduler({ log: silent }), null);
+    process.env.BIOMETRIC_SYNC_INTERVAL = "1000";
+    assert.equal(configuredInterval(), 30000); // clamped to the minimum
+    process.env.BIOMETRIC_SYNC_INTERVAL = "60000";
+    assert.equal(configuredInterval(), 60000);
+  } finally {
+    if (before === undefined) delete process.env.BIOMETRIC_SYNC_ENABLED; else process.env.BIOMETRIC_SYNC_ENABLED = before;
+    delete process.env.BIOMETRIC_SYNC_INTERVAL;
+  }
 });

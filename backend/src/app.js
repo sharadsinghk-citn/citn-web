@@ -122,7 +122,11 @@ app.use(
 /* ---------------- SERVER ---------------- */
 
 const PORT = process.env.PORT || 5000;
+// HOST defaults to 0.0.0.0 (unchanged). Set HOST=127.0.0.1 to accept only local connections.
+const HOST = process.env.HOST || "0.0.0.0";
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`✅ Server running on http://0.0.0.0:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`✅ Server running on http://${HOST}:${PORT}`);
+  // Optional biometric auto-sync (BIOMETRIC_SYNC_ENABLED=true). Off by default.
+  require("./services/biometric/biometricScheduler").startBiometricScheduler();
 });
