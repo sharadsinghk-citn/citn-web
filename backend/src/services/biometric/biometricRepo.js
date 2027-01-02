@@ -320,7 +320,18 @@ async function findDeviceIdCollision(pool, { deviceId, studentId, deviceUserId }
   return regs.recordset.some((r) => String(r.RegistrationNumber || "").replace(/\D/g, "").slice(-4) === deviceUserId);
 }
 
+/** The device user this student already has on this device, or null. */
+async function findStudentMapping(pool, { deviceId, studentId }) {
+  const r = await pool
+    .request()
+    .input("d", sql.Int, deviceId)
+    .input("s", sql.Int, studentId)
+    .query(`SELECT TOP 1 DeviceUserId FROM dbo.BiometricUsers WHERE DeviceId = @d AND StudentId = @s;`);
+  return r.recordset[0] || null;
+}
+
 module.exports = {
+  findStudentMapping,
   findDeviceIdCollision,
   insertDeviceJob,
   loadPendingDeviceJobs,
