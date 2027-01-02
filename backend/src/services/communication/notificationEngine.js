@@ -191,6 +191,12 @@ async function enqueueRegistrationNotificationsInTransaction(
     channelOverrides = null,
   }
 ) {
+  // Hard switch. Registration confirmations are off unless REGISTRATION_AUTO_SEND=true.
+  // Checked before any DB access, so no job row is written while it is off.
+  if (process.env.REGISTRATION_AUTO_SEND !== "true") {
+    return { queuedCount: 0, jobs: [], skipped: "REGISTRATION_AUTO_SEND_OFF" };
+  }
+
   const settings = await getSystemSettings();
   const regCfg = {
     ...settings.registrationAutomation,
